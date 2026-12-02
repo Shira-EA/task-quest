@@ -1,8 +1,8 @@
 // Offline support: keep the app and the libraries it loads, so Task Quest opens without a connection.
 // Data itself is kept offline by Firestore's own cache (see firebase-adapter.js).
-const CACHE = "taskquest-v1";
+const CACHE = "taskquest-v2";
 const SHELL = ["./", "./index.html", "./firebase-config.js", "./firebase-adapter.js", "./manifest.webmanifest",
-  "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"];
+  "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))));

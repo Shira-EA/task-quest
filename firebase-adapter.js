@@ -40,7 +40,7 @@ const downloads = {
 // Sign-in screen: shown until someone on the allowlist signs in with Google.
 const gate = document.createElement("div");
 gate.id = "gate";
-gate.innerHTML = `<div class="gate-card"><img src="icons/icon-192.png" alt="" width="96" height="96">
+gate.innerHTML = `<div class="gate-card"><img src="icon-192.png" alt="" width="96" height="96">
   <h1>Task Quest</h1><p id="gateMsg">Sign in with your Google account to open your tasks.</p>
   <button id="gateIn">Sign in with Google</button><button id="gateOut" class="link" hidden>Use a different account</button></div>`;
 const css = document.createElement("style");

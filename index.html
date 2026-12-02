@@ -1,0 +1,1886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Task Quest</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1c7ed6">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Task Quest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+:root{--bg:#eef4fb;--card:#fff;--text:#1a1d23;--muted:#5a6573;--accent:#1c7ed6;--line:#dde6f0;--border:#c9d4e1;--ok:#e8590c;--on-ok:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151c;--card:#19202a;--text:#eceef2;--muted:#a3adba;--line:#263040;--border:#34404f;--accent:#3d94e6;--ok:#ff8a3d;--on-ok:#1f0d00;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10151c;--card:#19202a;--text:#eceef2;--muted:#a3adba;--line:#263040;--border:#34404f;--accent:#3d94e6;--ok:#ff8a3d;--on-ok:#1f0d00;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+/* Type scale: 15px body and titles, 13px secondary, 12px labels only */
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:560px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+h1{font-size:1.25rem;line-height:1.2;margin:0 0 4px}
+h2{font-size:15px;line-height:1.3;margin:0 0 8px}
+.muted{color:var(--muted);font-size:13px}
+.label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+/* XP as rocket fuel: a gauge that fills beside a rocket on its launch pad; pinned to the top while scrolling TFT only */
+.launch{position:relative;top:env(safe-area-inset-top,0px);z-index:5;display:flex;align-items:flex-end;gap:10px;margin:0 0 12px;padding:6px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px rgba(26,29,35,.06)}
+body.on-tft .launch{position:sticky}
+/* Title and fuel gauge read as one box: the title on top, the gauge as its bottom part.
+   On TFT only the gauge sticks while scrolling, and then gets its own rounded box (.stuck). */
+.topcard{margin-bottom:0;border-bottom:0;border-radius:14px 14px 0 0;padding-bottom:2px}
+.topcard h1{margin:0}
+.launch{border-top:0;border-radius:0 0 14px 14px;box-shadow:none}
+.launch.stuck{border-top:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px rgba(26,29,35,.06)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.fuel{position:relative;flex:1;height:20px;margin-bottom:5px;border:2px solid var(--border);border-radius:10px;background:var(--line);overflow:hidden}
+.fuel>div{height:100%;background:linear-gradient(90deg,#ff8a3d,#ffd43b);transition:width .6s}
+.fuel::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 22px,var(--card) 22px 24px)}
+.fuel span{position:absolute;left:4px;top:50%;z-index:1;transform:translateY(-50%);padding:0 6px;border-radius:6px;line-height:14px;font-size:12px;font-weight:600;color:var(--text);background:color-mix(in srgb,var(--card) 88%,transparent)} /* a small pill keeps the label readable over the fill and the ticks, light or dark */
+.pad{flex:none;display:flex;flex-direction:column;align-items:center}
+.pad svg{display:block}
+.pad::after{content:"";width:40px;height:4px;margin-top:1px;border-radius:2px;background:var(--muted)}
+.pad.ready svg{animation:rumble .15s linear infinite}
+.pad.launched svg{visibility:hidden}
+@keyframes rumble{0%,100%{transform:translateX(0)}50%{transform:translateX(1px)}}
+/* Background crew: a canvas behind the app (working astronauts beside the list on wide screens, peeking from the edges on phones) */
+.crew{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+main{position:relative;z-index:1}
+/* Level-up blast-off: full-screen canvas plus the countdown text */
+.blast{position:fixed;inset:0;width:100%;height:100%;z-index:200;pointer-events:none}
+.countdown{position:fixed;inset:0;z-index:201;display:grid;place-items:center;pointer-events:none;font-size:clamp(4.5rem,20vw,10rem);font-weight:800;color:var(--accent);text-shadow:0 4px 0 var(--card),0 0 30px rgba(28,126,214,.35)}
+.countdown.go{color:var(--ok);font-size:clamp(3rem,13vw,7rem)}
+.countdown.pop{animation:cdpop .7s ease-out both}
+@keyframes cdpop{0%{transform:scale(.3);opacity:0}30%{transform:scale(1.15);opacity:1}100%{transform:scale(1);opacity:.85}}
+/* "Blast off!" pops, then fades so the action is easy to see */
+.countdown.go.pop{animation:cdgo 1.4s ease-out both}
+@keyframes cdgo{0%{transform:scale(.3);opacity:0}20%{transform:scale(1.15);opacity:1}55%{transform:scale(1);opacity:1}100%{transform:scale(1.25);opacity:0}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.stat b{display:block;font-size:1.5rem;line-height:1.2;color:var(--accent)}
+.banner{font-weight:600;font-size:14px;margin-bottom:12px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px dashed var(--accent)}
+.add{display:flex;gap:8px}
+input{flex:1;min-width:0;height:44px;padding:0 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:16px}
+input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+/* Buttons: one height, one radius. Default = filled accent; .ghost = outlined; .ok = filled action color (Done); .link = text; .corner = icon in a card's corner */
+button{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 10px;border:1px solid transparent;border-radius:7px;background:var(--accent);color:#fff;font:inherit;font-size:13px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer}
+button.ghost{background:var(--card);color:var(--text);border-color:var(--border)}
+button.ghost:hover{border-color:var(--muted)}
+button.ok{background:var(--ok);color:var(--on-ok)}
+button.link{background:transparent;color:var(--muted);padding:0 8px;font-weight:500}
+button.corner{align-self:flex-start;width:28px;height:28px;padding:0;margin:-4px -4px 0 0;background:transparent;border:0;color:var(--muted)}
+button.corner svg{width:16px;height:16px}
+button.corner:hover{color:#e03131}
+/* A task title you can click to edit */
+.ttl.editable,.title.editable{cursor:text}
+.ttl.editable:hover{text-decoration:underline dotted var(--muted);text-underline-offset:3px}
+/* Editing: the text box takes the full width (corner icons step aside), Save/Cancel underneath */
+.editbox input{width:100%;height:40px}
+.editbox .acts{margin-top:6px}
+.editing .row>button.corner{display:none}
+/* "→S" pill in a task's corner: send the task to Shira (the arrow makes it read as an action, not a status) */
+button.corner.sbadge{width:auto;height:22px;margin:-1px 3px 0;padding:0 6px;border-radius:11px;border:1.5px solid var(--muted);color:var(--muted);font-size:11px;font-weight:800;line-height:1;gap:1px}
+button.corner.sbadge:hover{color:var(--accent);border-color:var(--accent)}
+button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.add button{height:38px}
+.row{display:flex;align-items:center;gap:8px;padding:8px 0;flex-wrap:wrap}
+.grow{flex:1;min-width:140px}
+.acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row-wrap{border-top:1px solid var(--line)}
+.row-wrap:first-child{border-top:0}
+.row-wrap .add{padding-bottom:10px}
+.sec-list{min-height:40px}
+.done{color:var(--muted);text-decoration:line-through}
+.handle{align-self:flex-start;padding:2px 4px;color:var(--muted);touch-action:none;cursor:grab;user-select:none;line-height:1.3}
+.dragging{opacity:.4}
+.dropline{height:4px;border-radius:2px;background:var(--accent);margin:2px 0}
+.row-wrap .row{row-gap:8px;padding:10px 0}
+.row-wrap .grow{min-width:0;cursor:pointer}
+.ttl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.45}
+.title{font-weight:500;font-size:15px}
+.subline{font-size:13px;color:var(--muted);margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5}
+.full .subline{display:block}
+body.over-crew{cursor:pointer}
+.crewfront{position:fixed;inset:0;width:100%;height:100%;z-index:55;pointer-events:none}
+/* New questions for Mike: a notice at the top of TFT */
+.asknotice{display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:12px 14px;border-radius:12px;border:2px solid #1c7ed6;background:color-mix(in srgb,#1c7ed6 10%,var(--card));font-weight:600}
+.asknotice .grow{min-width:0}
+.asknotice .muted{font-weight:400;font-size:13px}
+.full>.ttl[data-rich]{display:block;-webkit-line-clamp:unset}
+/* A link inside text: a short label of where it goes */
+a.inlink{display:inline-block;margin:0 2px;padding:0 7px;border-radius:10px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--card));background:color-mix(in srgb,var(--accent) 8%,var(--card));color:var(--accent);font-size:.85em;font-weight:600;line-height:1.5;text-decoration:none;vertical-align:bottom;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.full a.inlink{white-space:normal;text-overflow:clip} /* expanded: show the whole label */
+a.inlink:hover{background:color-mix(in srgb,var(--accent) 16%,var(--card))}
+/* Tips: a bubble pointing at one button or spot, written by a teammate; "Got it" hides it for that person */
+.tipfoot{text-align:center;margin:0 0 12px}
+.tipbubble{position:absolute;z-index:60;max-width:280px;padding:12px 12px 10px;border-radius:12px;background:#1c7ed6;color:#fff;font-size:14px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.tipbubble::before{content:"";position:absolute;left:var(--ax,24px);width:12px;height:12px;background:#1c7ed6;transform:rotate(45deg)}
+.tipbubble.below::before{top:-6px}
+.tipbubble.above::before{bottom:-6px}
+.tipbubble .who{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.8;margin-bottom:2px}
+.tipbubble .acts{margin-top:8px;justify-content:flex-end}
+.tipbubble button{background:#fff;color:#1c7ed6;border:0}
+.tiptarget{box-shadow:0 0 0 3px #1c7ed6 !important;border-radius:8px;animation:tippulse 1.6s ease-in-out infinite}
+@keyframes tippulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,#1c7ed6 35%,transparent) !important}}
+body.picking main button:not(.tab):hover,body.picking main .row-wrap:hover,body.picking main [id]:not(.tab):hover{outline:2px dashed var(--ok);outline-offset:2px;cursor:crosshair}
+.pickbar{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));z-index:96;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:#1a1d23;color:#fff;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.pickbar button{background:transparent;color:#ffb380;border:0}
+.tiplist .row{align-items:flex-start;padding:8px 0}
+.tiplist .muted{font-size:12px}
+.tipcompose textarea{width:100%;min-height:80px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:16px;resize:vertical}
+/* A row found by the duplicate check flashes briefly */
+.flashrow{animation:flashrow 1.6s ease-out}
+@keyframes flashrow{0%,40%{box-shadow:0 0 0 3px var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--bg))}100%{box-shadow:none}}
+.modal-card p{white-space:pre-line}
+/* Ask Mike: notes and replies under each question */
+button.qcorner{width:auto;min-width:28px;padding:0 4px;margin-right:0;font-size:13px;opacity:.55}
+button.qcorner:hover{opacity:1;color:var(--accent)}
+button.qcorner.has{opacity:1;padding:0 7px;border-radius:11px;font-size:12px;font-weight:700;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 40%,var(--card))}
+.qgroup-head{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin:12px 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.qgroup-head:first-child{margin-top:0}
+.qgroup-head .flag{text-transform:none;letter-spacing:0;font-weight:600;color:#c2410c}
+.qwarn{margin:0 0 10px;font-size:13px;font-weight:600;color:#c2410c}
+
+.qnote{display:flex;gap:8px;align-items:baseline;margin-top:6px;padding:5px 8px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+.qnote .grow{min-width:0;cursor:auto}
+.qnote .when{flex:none;color:var(--muted);font-size:12px}
+.qnote button{height:22px;padding:0 4px}
+/* Phones: four tabs fit on one row without scrolling */
+@media (max-width:440px){.tabs{gap:4px}.tab{padding:0 6px;gap:3px;font-size:12.5px}.tab svg{width:15px;height:15px}}
+@media (max-width:400px){.tab svg{display:none}.tab{padding:0 8px}}
+/* Phones: short tab names so all five fit (TFT, Master, Rewards, Ask, Shira) */
+@media (max-width:480px){.tab[data-short] span:not(.badge){display:none}.tab[data-short]::before{content:attr(data-short)}}
+@media (max-width:340px){.tab{padding:0 5px;font-size:12px}}
+/* Small phones: slimmer task buttons so the row always fits inside its card */
+@media (max-width:380px){.row-wrap .acts{gap:4px}.row-wrap .acts button{padding:0 7px}}
+@media (max-width:340px){.row-wrap .acts button{padding:0 5px;font-size:12px;gap:3px}}
+.expandable{cursor:pointer}
+.expandable::after{content:"more ▾";display:block;margin-top:2px;font-size:12px;font-weight:600;color:var(--accent)}
+.full.expandable::after{content:"less ▴"}
+/* Keyboard focus: a clear ring on anything you can tab to */
+button:focus-visible,summary:focus-visible,.handle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rest{color:var(--text);opacity:.85}
+.row-wrap .acts{flex-wrap:nowrap;flex:0 0 100%;justify-content:flex-end}
+.pill{height:28px;padding:0 10px;border-radius:14px;background:var(--card);color:var(--muted);border:1px solid var(--line);font-size:13px;font-weight:500;margin-bottom:10px}
+summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
+.tabs{display:flex;gap:6px;margin-bottom:12px;align-items:center;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{background:var(--card);color:var(--muted);border-color:var(--line);padding:0 9px;gap:5px;flex:none}
+.tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e03131;color:#fff;font-size:12px;line-height:18px;text-align:center}
+.cats{display:flex;gap:8px;margin-top:8px}
+.cats button{flex:1;min-width:0;height:34px;padding:0 10px}
+.addcard{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.addcard input{background:var(--card)}
+.cat{background:color-mix(in srgb,var(--accent) 12%,var(--card));color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,var(--card));transition:background .15s,color .15s}
+.cat:hover{background:var(--accent);color:#fff}
+.cat:active{transform:none;box-shadow:none}
+.sec-list>.row-wrap{border:0;border-left:2px solid color-mix(in srgb,var(--accent) 75%,var(--card));background:var(--bg);border-radius:8px;padding:0 10px;margin-bottom:8px}
+/* Age tag on master-list tasks open a week or more; red after 30 days */
+.age{flex:none;height:20px;line-height:18px;padding:0 7px;margin-right:auto;border:1px solid var(--line);border-radius:10px;font-size:12px;color:var(--muted)}
+.age.old{color:#e03131;border-color:color-mix(in srgb,#e03131 40%,var(--card))}
+/* Master list: slightly tighter inside each task */
+.sec-list[data-master="1"] .row{padding:6px 0;row-gap:4px}
+.sec-list[data-master="1"] .subline{margin-top:2px}
+/* Waiting reward (TFT): a light card with a warm gold tint and a small pixel crate */
+.reward{border:1px solid color-mix(in srgb,#fab005 45%,var(--card));border-left:4px solid #fab005;background:color-mix(in srgb,#ffd43b 12%,var(--card))}
+.reward .row{align-items:center;gap:12px;padding:0}
+.reward .label{color:#c2410c;font-weight:700}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .reward .label{color:#ffa94d}}
+:root[data-theme="dark"] .reward .label{color:#ffa94d}
+.reward .title{margin-top:2px;font-size:16px;font-weight:700}
+.crate{flex:none}
+.crate svg{display:block}
+.combo{font-size:1rem;text-align:center;color:var(--accent)}
+.hist{padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.off{display:none}
+/* Test mode (only in a copy whose data says settings/env.test): a toolbar for trying things out */
+.testbar{border:2px dashed #f59f00;background:color-mix(in srgb,#ffd43b 16%,var(--card))}
+.testbar .acts{margin-top:8px}
+.nest{margin-left:12px;border-left:2px solid var(--line);padding-left:10px}
+.collapsed{display:none}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:95;display:flex;align-items:center;gap:4px;width:min(420px,calc(100% - 32px));padding:6px 6px 6px 14px;border-radius:12px;background:#1a1d23;color:#fff;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.toast span{flex:1;min-width:0}
+.toast button.link{color:#ffb380;font-weight:600}
+.toast button.link.dim{color:#c4c8cf;font-weight:500}
+.modal{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-card{background:var(--card);border-radius:14px;padding:20px;max-width:420px;width:100%}
+/* Level reward: a light-blue pixel card (stepped pixel border, pixel clouds) */
+.reward-modal{background:rgba(17,25,56,.45)}
+.reward-card{position:relative;max-width:340px;width:100%;padding:20px 20px 18px;text-align:center;color:#1a1d23;border-radius:0;
+  background:linear-gradient(#cfe5fb,#f1f8ff 70%);
+  box-shadow:-4px 0 0 0 #1c7ed6,4px 0 0 0 #1c7ed6,0 -4px 0 0 #1c7ed6,0 4px 0 0 #1c7ed6,0 12px 0 0 rgba(28,126,214,.25);
+  animation:rewardIn .5s cubic-bezier(.2,1.4,.4,1) both}
+.reward-kicker{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#1c7ed6}
+.reward-art{display:block;margin:8px auto 2px;width:132px;height:124px}
+.reward-sub{font-size:13px;color:#5a6573}
+.reward-name{margin:2px 0 16px;font-size:26px;font-weight:800;line-height:1.2;color:#e8590c;text-shadow:2px 2px 0 #ffd43b;overflow-wrap:anywhere}
+.reward-card .acts{justify-content:center;gap:10px}
+.reward-card button.ok{height:38px;padding:0 18px;font-size:14px}
+.reward-card button.link{color:#5a6573}
+.promo-art{display:flex;justify-content:center;margin:10px 0 6px}
+.promo-art svg{animation:promoShip 1.4s cubic-bezier(.2,1.4,.4,1) both, promoFloat 2.4s ease-in-out 1.4s infinite}
+.promo-note{margin-bottom:16px}
+@keyframes promoShip{0%{transform:translateY(60px) scale(.4);opacity:0}100%{transform:none;opacity:1}}
+@keyframes promoFloat{50%{transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.promo-art svg{animation:none}}
+@keyframes rewardIn{0%{transform:scale(.6) translateY(20px);opacity:0}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.reward-card{animation:none}}
+.xp{position:fixed;z-index:100;pointer-events:none;font-weight:800;font-size:2.6rem;color:var(--ok);text-shadow:0 0 14px color-mix(in srgb,var(--ok) 60%,transparent),0 2px 4px rgba(0,0,0,.25);animation:xp 1.5s ease-out forwards}
+@keyframes xp{0%{transform:scale(.5);opacity:0}15%{transform:scale(1.25);opacity:1}100%{transform:translateY(-90px) scale(1);opacity:0}}
+.fx{position:fixed;inset:0;pointer-events:none;z-index:100;overflow:hidden}
+.lvl{position:absolute;top:45%;left:0;right:0;text-align:center;font-size:clamp(2.6rem,12vw,4.5rem);font-weight:800;color:var(--accent);text-shadow:0 0 28px var(--accent),0 2px 12px rgba(0,0,0,.4);animation:pop .8s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:scale(1)}}
+.p{position:absolute;top:-5%;font-size:1.4rem}
+.fall{animation:fall 2.5s linear forwards}
+@keyframes fall{to{transform:translateY(115vh) rotate(540deg)}}
+.rise{top:auto;bottom:-10%;animation:rise 2.5s ease-in forwards}
+@keyframes rise{to{transform:translateY(-115vh)}}
+.spin{animation:spin 2.5s ease-out forwards}
+@keyframes spin{from{transform:translateX(-50%) rotate(0) scale(.2)}to{transform:translateX(-50%) rotate(720deg) scale(1.6)}}
+.sub{position:absolute;top:calc(45% + 5rem);left:0;right:0;text-align:center;font-size:1.1rem;font-weight:600;color:var(--text);text-shadow:0 0 10px var(--card),0 0 4px var(--card)}
+.flash{position:absolute;inset:0;background:radial-gradient(circle,rgba(255,138,61,.45),transparent 70%);animation:flash 1s ease-out forwards}
+@keyframes flash{from{opacity:1}to{opacity:0}}
+.boomLate{animation:boomLate 1.6s ease-out both}
+@keyframes boomLate{0%{transform:translate(0,0) scale(.5);opacity:0}1%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.fx .p,.flash{display:none}.lvl,.xp{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="card testbar" id="testBar" hidden></div>
+  <div class="card topcard" id="topCard">
+    <div class="head"><h1>Task Quest</h1><button class="ghost" id="printBtn"></button></div>
+  </div>
+  <div class="launch" id="launchBar"><div class="fuel"><div id="xpbar" style="width:0"></div><span id="fuelLabel"></span></div><div class="pad" id="pad" aria-hidden="true"></div></div>
+  <div class="tabs">
+    <button class="tab on" id="tabToday"></button>
+    <button class="tab" id="tabMaster"></button>
+    <button class="tab" id="tabRewards"></button>
+    <button class="tab" id="tabAsk"></button>
+    <button class="tab" id="tabShira"></button>
+  </div>
+  <div id="todayView">
+    <div id="askNotice" class="asknotice" hidden></div>
+    <div id="banner" class="banner" hidden></div>
+    <div class="card addcard" id="todayAdd"></div>
+    <div class="stats">
+      <div class="stat"><b id="today">0</b><span class="muted">Today</span></div>
+      <div class="stat"><b id="best">0</b><span class="muted">Record day</span></div>
+      <div class="stat"><b id="streak">0</b><span class="muted">Day streak</span></div>
+    </div>
+    <div id="lists"></div>
+    <details class="card"><summary id="doneSum">Completed</summary><div id="done"></div></details>
+  </div>
+  <div id="masterView" class="off">
+    <div class="card addcard" id="masterAdd"></div>
+    <div id="masterLists"></div>
+  </div>
+  <div id="rewardsView" class="off">
+    <div id="waitingR"></div>
+    <div class="card"><h2>Reward ideas</h2><div class="muted">One is picked at random on each level-up. Anyone can edit this list.</div>
+      <div class="add" id="rewardAdd" style="margin:10px 0"></div><div id="rewardList"></div></div>
+    <div class="card"><h2>Claimed</h2><div id="history"></div></div>
+  </div>
+  <div id="shiraView" class="off">
+    <div class="card addcard"><h2>Add for Shira</h2><div class="add"><input id="shiraInput" placeholder="Task, access or info for Shira…"><button id="shiraAddBtn">Add</button></div></div>
+    <div id="shiraLists"></div>
+    <div class="tipfoot"><button class="ghost" id="tipBtn">💡 Tips for Mike</button></div>
+    <details class="card"><summary id="shiraDoneSum">Done</summary><div id="shiraDone"></div></details>
+    <details class="card"><summary id="shiraTrashSum">Trash</summary><div id="shiraTrash"></div></details>
+  </div>
+  <div id="askView" class="off">
+    <div class="card addcard"><h2>Add a question for Mike</h2><div class="add" id="askAdd"></div></div>
+    <div class="card"><h2 id="askHead">Questions</h2><div id="askList" class="sec-list"></div></div>
+    <details class="card"><summary id="askTrashSum">Trash</summary><div id="askTrash"></div></details>
+  </div>
+  <details class="card"><summary id="trashSum">Trash</summary><div id="trash"></div></details>
+  <div class="muted" id="status"></div>
+</main>
+<script src="firebase-config.js"></script>
+<script>
+// The app was built for claude.ai's runtime ("claude.use"). Here the same calls are answered by Firebase,
+// once someone has signed in (see firebase-adapter.js).
+window.__fbReady = new Promise(r => { window.__resolveFb = r; });
+window.claude = { use: async name => { const fb = await window.__fbReady; return fb[name] || null; } };
+</script>
+<script type="module" src="firebase-adapter.js"></script>
+<script>
+const XP_PER_TASK = 10, INPUT_MAX = 400, XP_PER_LEVEL = 50, ASK_DAYS = 7, KEEP_DAYS = 21, DAY = 864e5;
+const CATS = [{ id: "calls", name: "Meetings & Calls" }, { id: "focus", name: "Focus Work" }];
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+const dayKey = ms => { const d = new Date(ms); return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); };
+const startOfDay = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const fmtDate = ms => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const cap = str => str.charAt(0).toLocaleUpperCase() + str.slice(1);
+// Line icons (24×24, stroke = currentColor). Static strings only.
+const ICONS = {
+  master: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/>',
+  list: '<path d="M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L8 4.5M3.5 12l1.5 1.5L8 10.5M3.5 18l1.5 1.5L8 16.5"/>',
+  shira: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>',
+  ask: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M10 10a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.5M12 16h.01"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5M12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5"/>',
+  print: '<path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7"/>'
+};
+const icon = name => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICONS[name]; return s; };
+// Fill a button with an optional icon and an optional text label.
+const fill = (b, name, text) => { b.replaceChildren(...(name ? [icon(name)] : []), ...(text ? [el("span", text)] : [])); return b; };
+const catOf = t => t.cat || "focus";
+
+// ---- Task predicates ----
+const live = t => !t.done && !t.trashedAt;                 // open: not done, not trashed
+const onList = (t, master) => live(t) && !t.shiraAt && !!t.master === !!master; // handed to Shira: off Mike's lists
+// One sort direction for both lists: lower rank sits higher.
+// Stored fields are kept for existing data: Today uses `order`, Master stores `morder` (higher = on top), so its rank is negated.
+const rank = t => t.master ? -(t.morder ?? t.createdAt) : (t.order ?? t.createdAt);
+const rankData = (t, r) => t.master ? { morder: -r } : { order: r };
+const startOf = t => t.movedAt ?? t.createdAt;
+const promptDue = (t, now) => onList(t, false) && now - Math.max(t.keptAt || 0, startOf(t)) >= ASK_DAYS * DAY;
+
+function formatAdded(t) {
+  const d = Math.round((startOfDay(Date.now()) - startOfDay(t.createdAt)) / DAY);
+  let s = "Added " + fmtDate(t.createdAt) + " · " + (d <= 0 ? "today" : d + (d === 1 ? " day ago" : " days ago"));
+  if (t.done) s += " · done " + fmtDate(t.doneAt);
+  return s;
+}
+
+// ---- Stats (pure: everything is derived from the task list, nothing else is stored) ----
+// Combo: finishing within COMBO_GAP of the previous completion adds a bonus per step, capped.
+const COMBO_GAP = 90 * 60 * 1000, COMBO_BONUS = 2, COMBO_MAX = 5;
+const fmtTime = ms => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+function chainOf(done) {
+  let step = 0, prev = null;
+  return done.slice().sort((a, b) => a.doneAt - b.doneAt).map(t => {
+    step = prev !== null && t.doneAt - prev <= COMBO_GAP ? step + 1 : 1; prev = t.doneAt;
+    return { t, step, xp: XP_PER_TASK + Math.min(step - 1, COMBO_MAX) * COMBO_BONUS };
+  });
+}
+function computeStats(tasks, now = Date.now()) {
+  const done = tasks.filter(t => t.done);
+  const perDay = {};
+  done.forEach(t => { const k = dayKey(t.doneAt); perDay[k] = (perDay[k] || 0) + 1; });
+  const today = perDay[dayKey(now)] || 0;
+  const best = Math.max(0, ...Object.values(perDay));
+  let streak = 0, cursor = today ? now : now - DAY;
+  while (perDay[dayKey(cursor)]) { streak++; cursor -= DAY; }
+  const links = chainOf(done), last = links[links.length - 1];
+  const xp = links.reduce((n, c) => n + c.xp, 0);
+  const combo = last && now - last.t.doneAt <= COMBO_GAP ? { step: last.step, until: last.t.doneAt + COMBO_GAP } : null;
+  const nextXp = XP_PER_TASK + (combo ? Math.min(combo.step, COMBO_MAX) * COMBO_BONUS : 0);
+  return { today, best, streak, xp, combo, nextXp, level: Math.floor(xp / XP_PER_LEVEL) + 1, intoLevel: xp % XP_PER_LEVEL };
+}
+// What completing `t` now would earn: XP, combo step, and the new level if it levels up (0 if not).
+function completion(t, now) {
+  const after = tasks.map(x => x.id === t.id ? { ...x, done: true, doneAt: now } : x);
+  const mine = chainOf(after.filter(x => x.done)).find(c => c.t.id === t.id);
+  const before = computeStats(tasks, now).level, level = computeStats(after, now).level;
+  return { xp: mine.xp, step: mine.step, levelUp: level > before ? level : 0 };
+}
+function bannerText(s) {
+  const c = s.combo ? "Combo ×" + s.combo.step + " · finish another by " + fmtTime(s.combo.until) + ". " : "";
+  if (s.today === 0) return c + (s.best ? "Record to beat: " + s.best + " in a day. Let’s go." : "");
+  if (s.today === s.best) return c + "New record day: " + s.today + " tasks!";
+  return c + (s.best - s.today) + " more to tie your record of " + s.best + ".";
+}
+
+// ---- Pixel art: a sprite is rows of characters, each letter a color from PAL ("." is empty) ----
+const PAL = { Y: "#ffd43b", D: "#fab005", R: "#e03131", k: "#343a40", r: "#e8590c", w: "#ffffff", b: "#1c7ed6", l: "#74c0fc", o: "#868e96", h: "#dee2e6", v: "#1c7ed6", p: "#e8590c", g: "#495057" };
+// Retro 1950s rocket: tall and pointy, red-and-white stripes, a round porthole, three fins.
+const ROCKET = [
+  ".....R.....", ".....R.....", "....RRR....", "....RRR....", "...wwwww...", "...wwwww...", "...RRRRR...",
+  "..wwkkkww..", "..wkllbkw..", "..wkbbbkw..", "..wwkkkww..", "..RRRRRRR..", "..wwwwwww..", "..wwwwwww..",
+  "..RRRRRRR..", ".RwwwwwwwR.", "RRwwwwwwwRR", "RR.RRRRR.RR", "R...ooo...R"];
+const ASTRO = ["..hhhh..", ".hvvvlh.", ".hvvvvh.", "..hhhh..", ".wwwwww.", "wwwppwww", "wwwwwwww", ".wwwwww.", ".ww..ww.", ".ww..ww.", ".gg..gg."];
+const ASTRO_STEP = [...ASTRO.slice(0, 8), ".ww..ww.", "ww....ww", "gg....gg"];
+const CRATE = ["..r..r..", "...rr...", "YYYrrYYY", "YYYrrYYY", "YYYrrYYY", "DDDrrDDD"]; // gold reward crate with a bow
+const BANG = ["xx", "xx", "xx", "xx", "xx", "..", "xx"]; // pixel "!"
+const QMARK = [".xxx.", "x...x", "....x", "...x.", "..x..", ".....", "..x.."]; // pixel "?"
+const ALARM_AT = 1600; // blast-off clock: "?" until "1", then "!"
+const OUTLINE = "#8a99ab";
+function pix(ctx, rows, x, y, S, outline, colors) {
+  const each = fn => rows.forEach((r, j) => [...r].forEach((c, i) => { if (c !== ".") fn(c, x + i * S, y + j * S); }));
+  if (outline) { ctx.fillStyle = outline; each((c, X, Y) => ctx.fillRect(X - 1, Y - 1, S + 2, S + 2)); }
+  each((c, X, Y) => { ctx.fillStyle = (colors && colors[c]) || PAL[c]; ctx.fillRect(X, Y, S, S); });
+}
+// Each crew member's helmet and badge color, so you can follow who's who during the blast-off.
+const TRIMS = ["#e8590c", "#7048e8", "#2f9e44", "#d6336c", "#0c8599", "#f59f00"];
+const trimOf = i => ({ h: TRIMS[i % TRIMS.length], p: TRIMS[i % TRIMS.length] });
+// ---- Ranks (space-explorer ladder) and the ship that comes with each: the rocket upgrades as Mike is promoted ----
+// Side boosters: two narrow tanks bolted on either side of the rocket's lower half.
+const BOOSTED = ROCKET.map((r, j) => {
+  const L = j === 8 ? ".R" : j === 9 || j === 13 ? "RR" : j > 9 && j < 18 ? "ww" : j === 18 ? "oo" : "..";
+  return L + "." + r + "." + [...L].reverse().join("");
+});
+const RANKS = [
+  { level: 1, name: "Rookie", rows: ROCKET, colors: {}, scale: 0, note: "Your first ship: a trusty retro rocket." },
+  { level: 2, name: "Cadet", rows: ROCKET, colors: { R: "#1c7ed6", b: "#ffd43b", l: "#fff3bf" }, scale: 0, note: "Your ship gets a fresh blue paint job." },
+  { level: 4, name: "Astronaut", rows: BOOSTED, colors: { R: "#1c7ed6", b: "#ffd43b", l: "#fff3bf" }, scale: 0, note: "Twin side boosters fitted for extra thrust." },
+  { level: 7, name: "Explorer", rows: BOOSTED, colors: { R: "#f59f00", w: "#fff9db", k: "#5c3d00", b: "#e8590c", l: "#ffc078", o: "#b08900" }, scale: 1, note: "A bigger ship, trimmed in gold." },
+  { level: 11, name: "Pioneer", rows: BOOSTED, colors: { R: "#7048e8", w: "#f1f3f5", b: "#74c0fc", l: "#d0ebff" }, scale: 1, note: "A royal purple command ship." },
+  { level: 16, name: "Commander", rows: BOOSTED, colors: { R: "#e03131", w: "#ffffff", k: "#212529", b: "#ffd43b", l: "#fff9db", o: "#adb5bd" }, scale: 2, note: "The flagship: the biggest, boldest ship in the fleet." }];
+const rankFor = lvl => RANKS.filter(r => lvl >= r.level).pop();
+const currentRank = () => rankFor(computeStats(tasks).level);
+function pixSvg(rows, S, outline, colors) {
+  const w = rows[0].length * S + 2, h = rows.length * S + 2;
+  let a = "", b = "";
+  rows.forEach((r, j) => [...r].forEach((c, i) => {
+    if (c === ".") return;
+    a += `<rect x="${i * S}" y="${j * S}" width="${S + 2}" height="${S + 2}" fill="${outline}"/>`;
+    b += `<rect x="${i * S + 1}" y="${j * S + 1}" width="${S}" height="${S}" fill="${(colors && colors[c]) || PAL[c]}"/>`;
+  }));
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" shape-rendering="crispEdges">${a}${b}</svg>`;
+}
+const stillMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const fitCanvas = cv => { const d = devicePixelRatio || 1, W = innerWidth, H = innerHeight; cv.width = W * d; cv.height = H * d; const c = cv.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); return [c, W, H]; };
+
+// ---- Background crew: six astronauts on floating rocks, scattered in the margins beside the app (wide screens),
+// or four peeking in from the screen edges (phones).
+// At a level-up they leave their jobs to chase the rocket, then float back to work. ----
+const crewBg = (() => {
+  const cv = el("canvas", "", "crew"); cv.setAttribute("aria-hidden", "true"); document.body.prepend(cv);
+  const S = 3, JOBS = ["laptop", "phone", "box", "fuel", "wrench", "flag"];
+  // Scatter: each job gets a random side and a random spot, chosen once per visit so they don't jump around on resize.
+  const sides = JOBS.map((_, i) => i < 2 ? i : Math.random() < .5 ? 0 : 1).sort(() => Math.random() - .5);
+  const place = JOBS.map(() => ({ fx: Math.random(), fy: Math.random(), ph: Math.random() * 6 }));
+  // Narrow screens: four astronauts peek in from behind the left and right edges (behind the cards, in the side margins).
+  const peekPlace = [0, 1, 2, 3].map(i => ({ side: i % 2, fy: .22 + Math.floor(i / 2) * .36 + Math.random() * .12, ph: Math.random() * 6, trim: trimOf(i) }));
+  let ctx, W, H, spots = [], peekers = [], away = false, backAt = -1e9;
+  function resize() {
+    [ctx, W, H] = fitCanvas(cv);
+    const m = document.querySelector("main").getBoundingClientRect(), gL = m.left, gR = W - m.right;
+    spots = []; peekers = [];
+    if (Math.min(gL, gR) < 140) { peekers = peekPlace; return; }
+    [0, 1].forEach(side => {
+      const mine = JOBS.map((job, i) => ({ job, i })).filter(o => sides[o.i] === side), n = mine.length;
+      const x0 = side ? m.right : 0, w = side ? gR : gL;
+      mine.forEach((o, k) => {
+        const pl = place[o.i], band = (H - 160) / n;
+        spots.push({ job: o.job, trim: trimOf(o.i), ph: pl.ph, cx: x0 + 55 + pl.fx * Math.max(0, w - 130), cy: 110 + band * k + pl.fy * Math.max(0, band - 90) });
+      });
+    });
+  }
+  const box = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+  const arm = (x, y, w, h) => { box(OUTLINE, x - 1, y - 1, w + 2, h + 2); box("#fff", x, y, w, h); };
+  // Where each astronaut is drawn (top-left of the sprite) for a spot at a given time.
+  function astroAt(sp, now) {
+    const still = stillMotion(), bob = still ? 0 : Math.sin(now / 1500 + sp.ph) * 3;
+    let x = Math.round(sp.cx - 12), y = Math.round(sp.cy - 33 + bob);
+    if (sp.job === "box" && !still) x += Math.round(Math.sin(now / 1200 + sp.ph) * 18);
+    if (["laptop", "fuel", "wrench"].includes(sp.job)) x -= 12;
+    if (sp.job === "flag") x -= 8;
+    return { x, y };
+  }
+  function scene(sp, now, f, show) {
+    const still = stillMotion(), { x, y } = astroAt(sp, now), ry = Math.round(sp.cy - 33 + (still ? 0 : Math.sin(now / 1500 + sp.ph) * 3));
+    box("#c5ced8", sp.cx - 40, ry + 34, 80, 6); box("#aab5c2", sp.cx - 32, ry + 40, 64, 6); box("#aab5c2", sp.cx - 18, ry + 46, 36, 5);
+    const poke = sp.poke && now - sp.poke.at < POKE_MS ? sp.poke : null; // tapped: drops its work for a moment
+    const working = show && !away && !poke;
+    if (sp.job === "laptop") {
+      box("#868e96", x + 32, y + 20, 22, 3); box("#868e96", x + 34, y + 23, 3, 10); box("#868e96", x + 49, y + 23, 3, 10);
+      box("#343a40", x + 36, y + 6, 15, 11); box("#74c0fc", x + 38, y + 8, 11, 7); box("#495057", x + 33, y + 17, 20, 3);
+      if (working) arm(x + 24, y + (f ? 14 : 16), 9, 3);
+    } else if (sp.job === "phone") {
+      if (working) {
+        arm(x + 24, y + 3, 3, 10); box("#212529", x + 24, y, 4, 6);
+        box(OUTLINE, x + 29, y - 21, 30, 16); box("#fff", x + 30, y - 20, 28, 14); box("#fff", x + 30, y - 7, 4, 4);
+        const dots = still ? 3 : Math.floor(now / 400) % 3 + 1;
+        for (let i = 0; i < dots; i++) box("#495057", x + 36 + i * 6, y - 14, 3, 3);
+      }
+    } else if (sp.job === "box") {
+      if (working) { arm(x - 3, y + 2, 3, 10); arm(x + 24, y + 2, 3, 10); box("#8d6e63", x - 3, y - 15, 30, 17); box("#b08968", x - 2, y - 14, 28, 15); box("#e9d8c4", x + 10, y - 14, 4, 15); }
+      else if (away || poke) { box("#8d6e63", sp.cx - 15, ry + 18, 30, 17); box("#b08968", sp.cx - 14, ry + 19, 28, 15); box("#e9d8c4", sp.cx - 2, ry + 19, 4, 15); }
+    } else if (sp.job === "fuel") {
+      box("#b03f06", x + 37, y + 3, 18, 31); box("#e8590c", x + 38, y + 4, 16, 29); box("#fff", x + 38, y + 12, 16, 3);
+      box("#fff", x + 41, y + 18, 10, 8); box(f ? "#2f9e44" : "#ffd43b", x + 43, y + 20, 6, 4);
+      if (working) { arm(x + 24, y + 14, 8, 3); box("#495057", x + 31, y + 14, 7, 3); box("#495057", x + 35, y + 17, 3, 6); }
+    } else if (sp.job === "wrench") {
+      box("#adb5bd", x + 38, y + 14, 16, 18); box("#868e96", x + 41, y + 18, 10, 3); box("#dee2e6", x + 40, y + 2, 12, 9); box("#868e96", x + 45, y + 10, 2, 4);
+      if (working) {
+        arm(x + 24, y + (f ? 9 : 15), 9, 3); box("#495057", x + 32, y + (f ? 5 : 11), 3, 9);
+        if (!f && !still) { box("#ffd43b", x + 36, y + 10, 2, 2); box("#ff8a3d", x + 37, y + 7, 2, 2); }
+      }
+    } else if (sp.job === "flag") {
+      box("#495057", x + 34, y - 12, 2, 46);
+      const wave = still ? 0 : f;
+      box("#e8590c", x + 36, y - 12 + wave, 20, 6); box("#e8590c", x + 36, y - 6 - wave, 20, 6); box("#fff", x + 44, y - 8, 4, 4);
+      if (working) arm(x + 24, y + (f ? 4 : 8), 3, 9);
+    }
+    if (poke && show && !away) return reaction(poke, x, y, sp.trim, now);
+    if (!working) return;
+    pix(ctx, sp.job === "box" && f ? ASTRO_STEP : ASTRO, x, y, S, OUTLINE, sp.trim);
+    if (sp.job !== "box") arm(x - 3, y + 13, 3, 9);
+  }
+  // Phones: a tapped peeker steps out from the edge, in front of the cards, reacts, then slips back.
+  function comeForward(p, from) {
+    if (document.querySelector(".crewfront")) return;
+    const fc = el("canvas", "", "crewfront"); fc.setAttribute("aria-hidden", "true"); document.body.append(fc);
+    const [c, FW] = fitCanvas(fc), OUT = 300, PLAY = 1300, BACK = 300, total = OUT + PLAY + BACK, BS = 4, t0 = performance.now();
+    const toX = p.side ? FW - 8 * BS - 24 : 24, poke = p.poke;
+    p.frontUntil = t0 + total;
+    const fbox = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+    const farm = (x, y, w, h) => { fbox(OUTLINE, x - 1, y - 1, w + 2, h + 2); fbox("#fff", x, y, w, h); };
+    function frame(now) {
+      const t = now - t0; c.clearRect(0, 0, FW, innerHeight);
+      if (t >= total) { fc.remove(); return; }
+      const ease = u => u * u * (3 - 2 * u);
+      const k = t < OUT ? ease(t / OUT) : t < OUT + PLAY ? 1 : 1 - ease((t - OUT - PLAY) / BACK);
+      const sc = 3 + (BS - 3) * k, x = from.x + (toX - from.x) * k, u = Math.min(1, Math.max(0, (t - OUT) / PLAY));
+      const playing = t >= OUT && t < OUT + PLAY, beat = Math.floor(u * 6) % 2;
+      const hop = playing && poke.kind === "hop" ? Math.round(Math.abs(Math.sin(u * Math.PI * 2)) * 16) : 0, y = from.y - hop;
+      c.save();
+      if (playing && poke.kind === "spin") { c.translate(x + 4 * sc, y + 5.5 * sc); c.rotate(u * Math.PI * 2); c.translate(-x - 4 * sc, -y - 5.5 * sc); }
+      pix(c, ASTRO, x, y, sc, OUTLINE, p.trim);
+      if (playing && poke.kind === "wave") { farm(x - sc, y + 4 * sc, sc, 3 * sc); farm(x + 8 * sc, y + (beat ? -2 : -1) * sc, sc, 4 * sc); }
+      else { farm(x - sc, y - 2 * sc, sc, 4 * sc); farm(x + 8 * sc, y - 2 * sc, sc, 4 * sc); }
+      c.restore();
+      if (playing) { // speech bubble above, kept on screen
+        c.save(); c.font = "800 14px Inter,sans-serif";
+        const w = c.measureText(poke.word).width + 18, bx = Math.max(6, Math.min(FW - w - 6, x + 4 * sc - w / 2)), by = y - 14;
+        fbox(OUTLINE, bx - 1, by - 25, w + 2, 26); fbox("#fff", bx, by - 24, w, 24);
+        c.fillStyle = p.trim.h; c.textBaseline = "middle"; c.fillText(poke.word, bx + 9, by - 12); c.restore();
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  // A tapped astronaut hops, spins or waves, and says something.
+  const POKE_MS = 1500, SAYS = ["Hi!", "Hey boss!", "On it!", "Back to work!", "Coffee? ☕", "All systems go!", "Whee!", "You got this!", "🚀"];
+  function reaction(poke, x, y, trim, now) {
+    const u = (now - poke.at) / POKE_MS, beat = Math.floor(u * 6) % 2;
+    const hop = poke.kind === "hop" ? Math.round(Math.abs(Math.sin(u * Math.PI * 2)) * 12) : 0, yy = y - hop;
+    ctx.save();
+    if (poke.kind === "spin") { ctx.translate(x + 12, yy + 16); ctx.rotate(u * Math.PI * 2); ctx.translate(-x - 12, -yy - 16); }
+    pix(ctx, ASTRO, x, yy, S, OUTLINE, trim);
+    if (poke.kind === "wave") { arm(x - 3, yy + 13, 3, 9); arm(x + 24, yy + (beat ? -6 : -2), 3, 10); }
+    else { arm(x - 3, yy - 6, 3, 10); arm(x + 24, yy - 6, 3, 10); }
+    ctx.restore();
+    bubble(poke.word, x + 12, yy - 14, trim);
+  }
+  function bubble(text, cx, by, trim) {
+    ctx.save(); ctx.font = "800 13px Inter,sans-serif";
+    const w = ctx.measureText(text).width + 16, bx = Math.max(4, Math.min(W - w - 4, cx - w / 2));
+    box(OUTLINE, bx - 1, by - 21, w + 2, 22); box("#fff", bx, by - 20, w, 20);
+    ctx.fillStyle = trim.h; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(text, bx + 8, by - 10);
+    ctx.restore();
+  }
+  // A peeker leans out a little now and then; half of it stays hidden off-screen.
+  function peekAt(p, now) {
+    const poked = p.poke && now - p.poke.at < POKE_MS; // tapped: leans all the way out
+    const out = poked ? 14 : stillMotion() ? 0 : Math.max(0, Math.sin(now / 1800 + p.ph)) * 5;
+    return { x: Math.round(p.side ? W - 12 - out : -12 + out), y: Math.round(p.fy * H) };
+  }
+  function peek(p, now) {
+    if (p.frontUntil && now < p.frontUntil) return; // it's out in front of the cards right now
+    const { x, y } = peekAt(p, now), poked = p.poke && now - p.poke.at < POKE_MS;
+    const wave = poked ? Math.floor(now / 150) % 2 === 0 : !stillMotion() && Math.sin(now / 900 + p.ph) > .6;
+    if (poked) bubble(p.poke.word, p.side ? x - 30 : x + 40, y - 4, p.trim);
+    pix(ctx, ASTRO, x, y, S, OUTLINE, p.trim);
+    const ax = p.side ? x - 3 : x + 24; // the arm on the screen side
+    if (wave) arm(ax, y + 1, 3, 10); else arm(ax, y + 13, 3, 9);
+  }
+  // Redrawn about 12 times a second (their moves only change a few times a second), to save battery.
+  let lastDraw = -1e9;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (now - lastDraw < 80) return;
+    lastDraw = now;
+    ctx.clearRect(0, 0, W, H);
+    const f = stillMotion() ? 0 : Math.floor(now / 400) % 2;
+    peekers.forEach((p, i) => {
+      if (away) return;
+      ctx.globalAlpha = Math.min(1, Math.max(0, (now - backAt - i * 250) / 700)); peek(p, now);
+    });
+    // Back from the blast-off: fade in, one after another.
+    spots.forEach((sp, i) => {
+      const fade = away ? 1 : Math.min(1, Math.max(0, (now - backAt - i * 250) / 700));
+      ctx.globalAlpha = 1; scene(sp, now, f, false);
+      if (!away && fade > 0) { ctx.globalAlpha = fade; scene(sp, now, f, true); }
+    });
+    ctx.globalAlpha = 1;
+  }
+  addEventListener("resize", resize);
+  resize(); requestAnimationFrame(frame);
+  return {
+    // Hand the crew over to the blast-off: their screen positions, and they stop being drawn here.
+    // Which astronaut (if any) is at this point on the screen; tapping one makes it react.
+    hit(px, py) {
+      if (away) return null;
+      const now = performance.now();
+      const all = [...spots.map(sp => ({ o: sp, ...astroAt(sp, now) })), ...peekers.map(p => ({ o: p, ...peekAt(p, now) }))];
+      const h = all.find(a => px >= a.x - 6 && px <= a.x + 30 && py >= a.y - 6 && py <= a.y + 40);
+      return h ? h.o : null;
+    },
+    poke(px, py) {
+      const o = this.hit(px, py);
+      if (!o || stillMotion()) return !!o;
+      o.poke = { at: performance.now(), kind: ["hop", "spin", "wave"][Math.floor(Math.random() * 3)], word: SAYS[Math.floor(Math.random() * SAYS.length)] };
+      if (peekers.includes(o)) comeForward(o, peekAt(o, o.poke.at));
+      return true;
+    },
+    borrow() {
+      const now = performance.now(); away = true;
+      return spots.length ? spots.map(sp => ({ ...astroAt(sp, now), trim: sp.trim }))
+        : peekers.map(p => ({ ...peekAt(p, now), trim: p.trim, peek: true }));
+    },
+    giveBack() { away = false; backAt = performance.now(); }
+  };
+})();
+
+// ---- Level-up blast-off: 3-2-1, the rocket roars up through the screen, and each astronaut leaps for it
+// straight from wherever it is (the background crew, or random spots on narrow screens):
+// some grab on and ride, some bonk off and spin away, some sail right past. ----
+const BLAST_MS = 7000;
+function blastOff(done) {
+  if (stillMotion()) return done();
+  const cv = el("canvas", "", "blast"), cd = el("div", "", "countdown");
+  cv.setAttribute("aria-hidden", "true"); cd.setAttribute("aria-hidden", "true"); // decoration: not read aloud
+  document.body.append(cv, cd);
+  $("pad").classList.add("launched");
+  const [ctx, W, H] = fitCanvas(cv);
+  const ship = currentRank(), S0 = Math.max(5, Math.min(7, Math.round(W / 115))), S = S0 + ship.scale, AS = Math.max(3, Math.round(S0 * .6));
+  const rw = ship.rows[0].length * S, rh = ship.rows.length * S, base = H - 24, cx = W / 2, LIFT = 2400, accel = 2 * (H + rh) / 3.4 ** 2; // off the top in 3.4 s
+  const ryAt = t => base - rh - .5 * accel * (Math.max(0, t - LIFT) / 1000) ** 2; // rocket top at time t
+  const show = (text, go) => { cd.textContent = text; cd.className = "countdown"; void cd.offsetWidth; cd.className = "countdown pop" + (go ? " go" : ""); };
+  ["3", "2", "1"].forEach((n, i) => setTimeout(() => show(n), i * 800));
+  setTimeout(() => show("Blast off!", true), LIFT);
+  // The crew keeps working through "3" and only notices the rocket at "2", when it starts to rumble.
+  const NOTICE = 800;
+  let crew = [];
+  function callCrew() {
+    const starts = crewBg.borrow();
+    const FATES = starts.map((_, i) => ["grab", "bonk", "miss"][i % 3]).sort(() => Math.random() - .5);
+    // One leap at a time (in random order) so each one is easy to follow.
+    const order = starts.map((_, i) => i).sort(() => Math.random() - .5);
+    return starts.map((p, i) => ({ fate: FATES[i], trim: p.trim, peek: p.peek, xin: p.x < cx ? 6 : W - 30, x0: p.x, y0: p.y, x: p.x, y: p.y, s: 3, rot: 0, state: "idle",
+      side: p.x + 12 < cx ? -1 : 1, launch: LIFT + 100 + order.indexOf(i) * 380, dur: 800 })); // nobody jumps before liftoff
+  }
+  const seats = { "-1": 0, "1": 0 }; // riders per side, so they hold on at different heights
+  const SEAT = [.12, .62];
+  const SAY = { grab: "Got it!", bonk: "Oof!", miss: "Whoa!" };
+  const smoke = [], t0 = performance.now();
+  // Takeoff: aim for where the rocket will be when the leap lands.
+  function leap(a, t) {
+    a.x0 = a.x; a.y0 = a.y; // jump from wherever it is now
+    const ta = t + a.dur, top = ryAt(ta), off = a.side < 0 ? -rw / 2 - 8 * AS : rw / 2;
+    a.state = "leap"; a.at = t;
+    if (a.fate === "grab") {
+      if (seats[a.side] >= SEAT.length) a.side = -a.side; // that side is full: go round to the other
+      a.seat = seats[a.side]++;
+      a.tx = cx + (a.side < 0 ? -rw / 2 - 8 * AS : rw / 2); a.ty = top + SEAT[a.seat] * rh;
+    } else if (a.fate === "miss") { a.tx = cx - a.side * (rw / 2 + rnd(90, 160)); a.ty = top + rnd(-.3, .3) * rh; }
+    else { a.tx = cx + off; a.ty = top + rnd(.3, .6) * rh; }
+    a.cxp = (a.x0 + a.tx) / 2; a.cyp = Math.min(a.y0, a.ty) - rnd(60, 140);
+  }
+  function drawAstro(a, now) {
+    const s = a.s, up = a.state !== "idle";
+    if (a.state === "leap") { ctx.fillStyle = Math.floor(now / 80) % 2 ? "#ff8a3d" : "#ffd43b"; ctx.fillRect(a.x + 2 * s, a.y + 11 * s, s, 2 * s); ctx.fillRect(a.x + 5 * s, a.y + 11 * s, s, 2 * s); }
+    ctx.save(); ctx.translate(a.x + 4 * s, a.y + 5.5 * s); ctx.rotate(a.rot); ctx.translate(-4 * s, -5.5 * s);
+    pix(ctx, ASTRO, 0, 0, s, OUTLINE, a.trim);
+    const armY = up ? -2 * s : 4 * s, armH = up ? 5 * s : 3 * s;
+    ctx.fillStyle = OUTLINE; ctx.fillRect(-s - 1, armY - 1, s + 2, armH + 2); ctx.fillRect(8 * s - 1, armY - 1, s + 2, armH + 2);
+    ctx.fillStyle = "#fff"; ctx.fillRect(-s, armY, s, armH); ctx.fillRect(8 * s, armY, s, armH);
+    ctx.restore();
+    // Pixel "?" when the rocket starts to rumble (at "2"), snapping to a red "!" at "1"; both hold still
+    if (a.state === "idle") {
+      if (now - t0 < ALARM_AT) pix(ctx, QMARK, a.x + 4 * s - 12, a.y - 8 * 5 - 6, 5, "#0b4f8a", { x: "#4dabf7" });
+      else pix(ctx, BANG, a.x + 4 * s - 5, a.y - 8 * 5 - 6, 5, "#8a1c1c", { x: "#e03131" });
+    }
+    // What happened, said out loud for a moment
+    if (a.said && now - a.said < 1100) {
+      ctx.save(); ctx.font = "800 15px Inter,sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#fff"; ctx.fillStyle = a.trim.h;
+      const tx = a.x + 4 * s, ty = a.y - 10 - (now - a.said) / 60;
+      ctx.strokeText(SAY[a.fate], tx, ty); ctx.fillText(SAY[a.fate], tx, ty); ctx.restore();
+    }
+    if (a.state === "spin") for (let k = 0; k < 3; k++) { const q = now / 150 + k * 2.1; ctx.fillStyle = "#ffd43b"; ctx.fillRect(a.x + 4 * s + Math.cos(q) * 6 * s, a.y - s + Math.sin(q) * 2 * s, s, s); }
+  }
+  function frame(now) {
+    const t = now - t0, lt = Math.max(0, t - LIFT) / 1000;
+    ctx.clearRect(0, 0, W, H);
+    const ry = ryAt(t), shake = !lt && t > 1200 ? (Math.random() - .5) * Math.min(6, (t - 1200) / 150) : 0;
+    // Smoke: before liftoff it billows out sideways along the ground; after, a thick trail pours from the nozzle.
+    if (t > 1400 && !lt) for (let i = 0; i < 3; i++) smoke.push({ x: cx + rnd(-rw / 2, rw / 2), y: base - rnd(0, 10), vx: rnd(-4, 4), vy: rnd(-1, -.2), r: rnd(10, 18), born: now, life: 2200 });
+    if (lt) for (let i = 0; i < 7; i++) smoke.push({ x: cx + rnd(-rw / 3, rw / 3), y: ry + rh + rnd(0, 3 * S), vx: rnd(-2.2, 2.2), vy: rnd(.5, 2.5), r: rnd(8, 16), born: now, life: 1800 });
+    const GREYS = ["#ced4da", "#adb5bd", "#e9ecef"];
+    for (let i = smoke.length - 1; i >= 0; i--) {
+      const q = smoke[i], age = (now - q.born) / q.life;
+      if (age > 1) { smoke.splice(i, 1); continue; }
+      q.x += q.vx; q.y += q.vy; q.vx *= .985; q.r += .5;
+      ctx.globalAlpha = .6 * (1 - age); ctx.fillStyle = age < .12 ? "#ffc078" : GREYS[i % 3];
+      ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.29); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // Fire: pixel columns in layers (red, orange, yellow, white-hot core); short sputters before liftoff, then a roaring plume.
+    if (t > 2000) {
+      const len = lt ? 4 + Math.min(12, lt * 16) : 2;
+      for (let c = -2; c <= 2; c++) {
+        const h = (len + rnd(0, 2)) * (1 - Math.abs(c) * .22) * S, x = cx + (c - .5) * S + shake, y = ry + rh;
+        [["#e03131", 1], ["#ff8a3d", .75], ["#ffd43b", .5], ["#fff3bf", .25]].forEach(([col, k], n) => {
+          if (n === 3 && Math.abs(c) > 1) return;
+          ctx.fillStyle = col; ctx.fillRect(x, y, S, Math.round(h * k / S) * S);
+        });
+      }
+    }
+    if (t > 2000 && ship.rows === BOOSTED) { // booster flames, a little shorter than the main one
+      const len = lt ? 3 + Math.min(8, lt * 11) : 1;
+      [cx - rw / 2 + S, cx + rw / 2 - S].forEach(bx => [-1, 0].forEach(c => {
+        const h = (len + rnd(0, 1.5)) * S, x = bx + c * S + shake, y = ry + rh;
+        [["#e03131", 1], ["#ff8a3d", .7], ["#ffd43b", .4]].forEach(([col, k]) => { ctx.fillStyle = col; ctx.fillRect(x, y, S, Math.round(h * k / S) * S); });
+      }));
+    }
+    pix(ctx, ship.rows, cx - rw / 2 + shake, ry, S, "#495057", ship.colors);
+    if (!crew.length && t >= NOTICE) crew = callCrew();
+    crew.forEach(a => {
+      if (a.state === "gone") return;
+      if (a.state === "idle" && a.peek) a.x = a.x0 + (a.xin - a.x0) * Math.min(1, (t - NOTICE) / 300); // step out from the edge
+      if (a.state === "idle" && t > a.launch) leap(a, t);
+      if (a.state === "leap") {
+        const u = Math.min(1, (t - a.at) / a.dur), v = 1 - u;
+        const px = a.x, py = a.y;
+        a.x = v * v * a.x0 + 2 * v * u * a.cxp + u * u * a.tx; a.y = v * v * a.y0 + 2 * v * u * a.cyp + u * u * a.ty;
+        a.s = 3 + (AS - 3) * u; a.rot = a.side * -.2 * u;
+        if (u >= 1) {
+          a.said = now;
+          if (a.fate === "grab") { a.state = "ride"; a.rel = a.ty - ryAt(t); }
+          else if (a.fate === "bonk") { a.state = "spin"; a.vx = a.side * rnd(4, 8); a.vy = -rnd(3, 7); }
+          else { a.state = "sail"; a.vx = (a.x - px) * .9; a.vy = (a.y - py) * .9 - 2; }
+        }
+      }
+      if (a.state === "spin" || a.state === "sail") {
+        a.vy += a.state === "spin" ? .6 : .25; a.x += a.vx; a.y += a.vy; a.rot += a.state === "spin" ? a.side * .3 : -a.side * .45;
+        if (a.y > H + 80 || a.x < -100 || a.x > W + 100) a.state = "gone";
+      }
+      if (a.state === "ride") { a.x = cx + (a.side < 0 ? -rw / 2 - 8 * AS : rw / 2) + shake; a.y = ry + a.rel; a.rot = a.side * .15; if (a.y < -12 * AS) a.state = "gone"; }
+      drawAstro(a, now);
+    });
+    if (t < BLAST_MS) requestAnimationFrame(frame);
+    else { cv.remove(); cd.remove(); $("pad").classList.remove("launched"); crewReturnWhenClear(); done(); }
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---- Fun visuals ----
+const rnd = (a, b) => a + Math.random() * (b - a);
+const P = (layer, text, style, cls) => { const s = el("span", text, "p " + cls); s.style.cssText = style; layer.append(s); };
+const confetti = n => l => { for (let i = 0; i < n; i++) P(l, "■", `left:${rnd(0, 100)}%;font-size:${rnd(.9, 2)}rem;color:hsl(${rnd(0, 360)},90%,55%);animation-delay:${rnd(0, 1.2)}s`, "fall"); };
+const burst = (l, x, y, n, delay) => { for (let i = 0; i < n; i++) { const a = i / n * 6.28, r = rnd(90, 170); P(l, "✨", `left:${x}%;top:${y}%;--dx:${Math.cos(a) * r}px;--dy:${Math.sin(a) * r}px;animation-delay:${delay}s`, "boomLate"); } };
+const effects = [
+  confetti(80),
+  l => { burst(l, 50, 40, 36, 0); burst(l, 25, 30, 30, .5); burst(l, 75, 30, 30, .9); },
+  l => { P(l, "🏆", "left:50%;top:20%;font-size:5rem", "spin"); burst(l, 50, 28, 18, .6); },
+  l => { for (let i = 0; i < 24; i++) P(l, "🎈", `left:${rnd(3, 97)}%;font-size:${rnd(1.6, 2.8)}rem;animation-delay:${rnd(0, 1.5)}s`, "rise"); },
+  l => { for (let i = 0; i < 36; i++) P(l, "⭐", `left:${rnd(0, 100)}%;font-size:${rnd(1, 2.2)}rem;animation-delay:${rnd(0, 1.5)}s`, "fall"); }
+];
+let lastFx = -1;
+const PARTY_MS = 4500; // how long the level-up confetti layer stays
+let partyUntil = 0;   // when the current level-up show (blast-off + confetti) ends
+function celebrateLevelUp(level) {
+  partyUntil = Date.now() + (stillMotion() ? 0 : BLAST_MS) + PARTY_MS + 300;
+  blastOff(() => levelParty(level));
+}
+// Run fn once any level-up show is over. Waits a moment first, because the show can start just after the reward is drawn.
+function afterParty(fn) {
+  const tick = () => Date.now() < partyUntil ? setTimeout(tick, partyUntil - Date.now()) : document.querySelector(".promo") ? setTimeout(tick, 400) : fn();
+  setTimeout(tick, 1500);
+}
+// The crew stays away until the confetti is over and any reward card has been answered.
+function crewReturnWhenClear() {
+  const clear = Date.now() >= partyUntil && !pendingWins.size && !document.querySelector(".reward-modal, .promo");
+  if (clear) crewBg.giveBack(); else setTimeout(crewReturnWhenClear, 300);
+}
+function levelParty(level) {
+  let i; do { i = Math.floor(Math.random() * effects.length); } while (i === lastFx);
+  lastFx = i;
+  const layer = el("div", "", "fx");
+  layer.append(el("div", "", "flash"), el("div", "Level " + level + "!", "lvl"), el("div", "Next: Level " + (level + 1) + " at " + level * XP_PER_LEVEL + " XP", "sub"));
+  effects[i](layer);
+  if (i !== 0) confetti(25)(layer);
+  document.body.append(layer);
+  const promoted = RANKS.find(r => r.level === level && r.level > 1);
+  setTimeout(() => { layer.remove(); if (promoted) promotion(promoted); }, PARTY_MS);
+}
+// Promotion: a card with the new rank and the new ship, held until "Onward" (the reward card waits for it).
+function promotion(rank) {
+  const m = el("div", "", "modal reward-modal promo"), c = el("div", "", "reward-card"), acts = el("div", "", "acts"), go = el("button", "Onward 🚀", "ok");
+  m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", "Promoted to " + rank.name);
+  const art = el("div", "", "promo-art"); art.innerHTML = pixSvg(rank.rows, 5, "#495057", rank.colors);
+  const close = () => { m.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = e => { if (e.key === "Escape" || e.key === "Enter") close(); };
+  go.onclick = close; document.addEventListener("keydown", onKey);
+  acts.append(go);
+  c.append(el("div", "Promotion", "reward-kicker"), el("div", "You’re now a", "reward-sub"), el("div", rank.name, "reward-name"), art, el("div", rank.note, "reward-sub promo-note"), acts);
+  m.append(c); document.body.append(m);
+  go.focus({ preventScroll: true });
+}
+function showXpFloat(button, xp, step) {
+  const r = button.getBoundingClientRect();
+  const f = el("div", "+" + xp + " XP", "xp");
+  if (step > 1) f.append(el("div", "Combo ×" + step, "combo"));
+  f.style.left = r.left + "px"; f.style.top = (r.top - 24) + "px";
+  document.body.append(f);
+  setTimeout(() => f.remove(), 1600);
+}
+
+// ---- State ----
+let rewardsRef = null, winsRef = null, rewards = [], wins = [];
+let tasksRef = null, tasks = [], followUpFor = null, drag = null, lastLevel = null, nextXp = XP_PER_TASK;
+const expanded = new Set();
+const showError = e => { $("status").textContent = "Couldn’t save: " + ((e && e.message) || "unknown error"); };
+const update = (t, data) => tasksRef.doc(t.id).update(data).catch(showError);
+const desc = (id, pred) => tasks.filter(x => x.parentId === id && pred(x)).flatMap(k => [k, ...desc(k.id, pred)]);
+// Apply one change to a task and every follow-up under it that matches `pred`.
+const cascade = (t, pred, data) => { const all = [t, ...desc(t.id, pred)]; all.forEach(x => update(x, data)); return all; };
+const children = t => tasks.filter(x => x.parentId === t.id && onList(x, t.master));
+const isTop = t => !t.parentId || !tasks.some(p => p.id === t.parentId && onList(p, t.master));
+const topTasks = (master, cat) => tasks.filter(t => onList(t, master) && isTop(t) && catOf(t) === cat).sort((a, b) => rank(a) - rank(b));
+
+// ---- Task actions (persistence only) ----
+// ---- Duplicate check: before adding, look for a very similar open task (TFT, Master list) or For Shira item ----
+const STOP = new Set(["a", "an", "the", "to", "for", "with", "w", "re", "and", "of", "on", "in", "at", "about", "is", "it", "my", "me", "do", "be"]);
+const words = v => (v.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter(w => !STOP.has(w));
+// Same words in any order, one wording inside the other ("call yoeli" in "call yoeli re docs"), or mostly the same words.
+function similar(a, b) {
+  const A = new Set(words(a)), B = new Set(words(b));
+  if (!A.size || !B.size) return false;
+  const both = [...A].filter(w => B.has(w)).length, small = Math.min(A.size, B.size), all = new Set([...A, ...B]).size;
+  if (both === A.size && both === B.size) return true;
+  if (small >= 2 && both === small) return true;
+  return all >= 3 && both / all >= .6;
+}
+function findSimilar(text, skipId) {
+  const t = tasks.find(x => x.id !== skipId && live(x) && !x.shiraAt && similar(text, x.title));
+  if (t) return { where: (t.master ? "on the Master list" : "on TFT") + " · " + (CATS.find(c => c.id === catOf(t)) || CATS[0]).name, text: t.title, go: () => goToRow(t.master ? "master" : "today", t.id, t.parentId) };
+  const x = shira.find(i => !i.doneAt && !i.trashedAt && similar(text, i.text));
+  if (x) return { where: "in For Shira", text: x.text, go: () => goToRow("shira", x.id) };
+  return null;
+}
+// Jump to an existing row and make it flash, so it's easy to spot.
+function goToRow(tab, id, parentId) {
+  if (parentId) expanded.add(parentId);
+  setTab(tab); render();
+  setTimeout(() => {
+    const row = document.querySelector('.row-wrap[data-id="' + id + '"]');
+    if (!row) return;
+    row.scrollIntoView({ behavior: "smooth", block: "center" });
+    row.classList.remove("flashrow"); void row.offsetWidth; row.classList.add("flashrow");
+  }, 60);
+}
+// Warn before adding; the typed text stays in the box until a choice is made.
+function dupWarn(match, addAnyway) {
+  modal("This looks like something you already have " + match.where + ":\n“" + cap(match.text) + "”",
+    [["Go to it", "", match.go], ["Add anyway", "ghost", addAnyway], ["Cancel", "link"]]);
+}
+function addTask(input, { cat, master = false, parent = null } = {}, force = false) {
+  const title = input.value.trim().replace(/\s+/g, " ");
+  if (!title || !tasksRef) return;
+  if (!force) { const m = findSimilar(title, parent && parent.id); if (m) return dupWarn(m, () => addTask(input, { cat, master, parent }, true)); }
+  input.value = "";
+  const task = { title, done: false, createdAt: Date.now(), cat: parent ? catOf(parent) : cat };
+  if (master || (parent && parent.master)) task.master = true;
+  if (parent) { task.parentId = parent.id; followUpFor = null; expanded.add(parent.id); }
+  tasksRef.add(task).catch(showError);
+}
+function completeTask(t, button) {
+  const now = Date.now(), r = completion(t, now);
+  update(t, { done: true, doneAt: now });
+  showXpFloat(button, r.xp, r.step);
+  if (r.levelUp) drawReward(r.levelUp);
+}
+// Reopening restarts the 7-day clock; XP is derived, so it is taken back automatically.
+const reopenTask = t => update(t, { done: false, doneAt: null, movedAt: Date.now() });
+// Trashing a task also trashes its Ask Mike questions; reviving it brings them back.
+const trashTask = t => {
+  const at = Date.now(), gone = cascade(t, live, { trashedAt: at }), ids = new Set(gone.map(x => x.id));
+  questions.filter(q => !q.trashedAt && ids.has(q.taskId)).forEach(q => qUpdate(q, { trashedAt: at, withTask: true }));
+  return gone;
+};
+const reviveTask = t => {
+  const back = cascade(t, x => x.trashedAt === t.trashedAt, { trashedAt: null }), ids = new Set(back.map(x => x.id));
+  questions.filter(q => q.withTask && q.trashedAt && ids.has(q.taskId)).forEach(q => qUpdate(q, { trashedAt: null, withTask: null }));
+  return back;
+};
+// Editing a task's text: a box under the task, prefilled; Enter or Save keeps it, Escape or Cancel drops it.
+let editFor = null;
+const toggleEdit = t => { editFor = editFor === t.id ? null : t.id; followUpFor = null; askFor = null; render(); };
+function editBox(t) {
+  const box = el("div", "", "editbox"), inp = el("input"), btns = el("div", "", "acts"), b = el("button", "Save"), c = el("button", "Cancel", "link");
+  inp.value = t.title; inp.maxLength = INPUT_MAX; inp.setAttribute("autocapitalize", "sentences"); inp.setAttribute("aria-label", "Edit task");
+  const save = () => { const v = inp.value.trim().replace(/\s+/g, " "); editFor = null; if (v && v !== t.title) update(t, { title: v }); render(); };
+  const cancel = () => { editFor = null; render(); };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") save(); if (e.key === "Escape") cancel(); });
+  b.onclick = save; c.onclick = cancel;
+  btns.append(b, c); box.append(inp, btns);
+  box.onclick = e => e.stopPropagation(); // typing here shouldn't toggle more/less
+  setTimeout(() => { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); });
+  return box;
+}
+const sendToMaster = t => cascade(t, x => onList(x, false), { master: true, morder: Date.now() });
+const sendToToday = t => cascade(t, x => onList(x, true), { master: false, movedAt: Date.now() });
+// Sent from a task's button: confirm with Undo. After 4 times, offer "Don't show again" (remembered per browser).
+const TOAST_KEY = "tq.masterToast";
+const store = { get: () => { try { return JSON.parse(localStorage.getItem(TOAST_KEY)) || { n: 0 }; } catch { return { n: 0 }; } },
+  set: v => { try { localStorage.setItem(TOAST_KEY, JSON.stringify(v)); } catch {} } };
+function moveToMaster(t) {
+  const moved = sendToMaster(t), s = store.get();
+  if (s.off) return;
+  s.n++; store.set(s);
+  toast("Moved to master list", [["Undo", "", () => moved.forEach(x => update(x, { master: false }))],
+    ...(s.n > 4 ? [["Don’t show again", "dim", () => store.set({ ...store.get(), off: true })]] : [])]);
+}
+let toastTimer;
+function toast(text, actions) {
+  document.querySelector(".toast")?.remove(); clearTimeout(toastTimer);
+  const t = el("div", "", "toast"); t.setAttribute("role", "status");
+  t.append(el("span", text));
+  actions.forEach(([label, cls, fn]) => { const b = el("button", label, "link " + cls); b.onclick = () => { t.remove(); fn(); }; t.append(b); });
+  document.body.append(t);
+  toastTimer = setTimeout(() => t.remove(), 5000);
+}
+const toggleFollowUp = t => { followUpFor = followUpFor === t.id ? null : t.id; render(); };
+function purgeExpired() {
+  tasks.filter(t => t.trashedAt && Date.now() - t.trashedAt > KEEP_DAYS * DAY)
+    .forEach(t => tasksRef.doc(t.id).delete().catch(() => {}));
+}
+
+// ---- Rewards: a shared idea list, one random win per level, claimed later or now ----
+const STARTERS = ["Take a 10-minute walk outside", "Have a proper coffee or tea break", "Take a 5-minute stretch break", "Play one favorite song", "Enjoy a favorite snack", "Pick where lunch comes from", "Get a fancy drink tomorrow morning", "Leave 15 minutes early today", "Take a 30-minute no-interruptions block", "Skip one small task today", "Pick the music for the next meeting", "Ask someone else to make the next coffee", "Watch 5 minutes of a favorite video", "Text someone you like", "Give yourself a high five"];
+function addReward(input) {
+  const text = input.value.trim();
+  if (!text || !rewardsRef) return;
+  input.value = "";
+  rewardsRef.add({ text: cap(text), createdAt: Date.now() }).catch(showError);
+}
+function addStarters() { STARTERS.forEach(text => rewardsRef.add({ text, createdAt: Date.now() }).catch(showError)); }
+const claimWin = id => winsRef.doc(id).update({ claimedAt: Date.now() }).catch(showError);
+const pendingWins = new Set(); // rewards whose level-up card hasn't been answered yet
+async function drawReward(level) {
+  if (!winsRef || !rewards.length) return;
+  const id = "level-" + level, ref = winsRef.doc(id);
+  try {
+    if ((await ref.get()).exists) return;
+    const text = rewards[Math.floor(Math.random() * rewards.length)].text;
+    pendingWins.add(id); // hidden from "Reward waiting" until the card is answered
+    await ref.set({ level, text, wonAt: Date.now(), claimedAt: null });
+    afterParty(() => rewardModal(level, text, () => claimWin(id), () => { pendingWins.delete(id); render(); }));
+  } catch (e) { showError(e); }
+}
+function renderRewards() {
+  // Waiting rewards show on the Rewards tab.
+  const homes = [$("waitingR")];
+  homes.forEach(h => h.replaceChildren());
+  const open = wins.filter(w => !w.claimedAt && !pendingWins.has(w.id)).sort((a, b) => a.wonAt - b.wonAt);
+  homes.forEach(home => open.forEach(w => {
+    const card = el("div", "", "card reward"), row = el("div", "", "row"), left = el("div", "", "grow"), crate = el("div", "", "crate");
+    crate.innerHTML = pixSvg(CRATE, 3, "#b08900");
+    left.append(el("div", "Reward waiting · Level " + w.level, "label"), el("div", w.text, "title"));
+    const b = el("button", "Claim", "ok"); b.onclick = () => claimWin(w.id);
+    row.append(crate, left, b); card.append(row); home.append(card);
+  }));
+  const badge = $("rewardsCount"); badge.hidden = !open.length; badge.textContent = open.length;
+  const hist = $("history"); hist.replaceChildren();
+  const claimed = wins.filter(w => w.claimedAt).sort((a, b) => b.claimedAt - a.claimedAt);
+  if (!claimed.length) hist.append(el("div", "Nothing claimed yet.", "muted"));
+  claimed.forEach(w => hist.append(el("div", "Level " + w.level + " · " + w.text + " · claimed " + fmtDate(w.claimedAt), "hist")));
+  const list = $("rewardList");
+  const ae = document.activeElement;
+  if (ae && ae.tagName === "INPUT" && list.contains(ae)) return;
+  list.replaceChildren();
+  if (!rewards.length) { const b = el("button", "Add starter ideas"); b.onclick = addStarters; list.append(el("div", "No rewards yet. ", "muted"), b); }
+  rewards.slice().sort((a, b) => a.createdAt - b.createdAt).forEach(r => {
+    const row = el("div", "", "row"), inp = el("input");
+    inp.value = r.text; inp.maxLength = 120; inp.setAttribute("autocapitalize", "sentences");
+    inp.onchange = () => { const v = inp.value.trim(); if (v) rewardsRef.doc(r.id).update({ text: cap(v) }).catch(showError); };
+    const del = el("button", "Delete", "link"); del.onclick = () => rewardsRef.doc(r.id).delete().catch(showError);
+    row.append(inp, del); list.append(row);
+  });
+}
+
+// ---- Drag and drop (pointer events, works with touch via the handle) ----
+function startDrag(e, wrap, t) {
+  e.preventDefault();
+  drag = wrap; wrap.classList.add("dragging");
+  const line = el("div", "", "dropline"), kind = t.master ? "1" : "0";
+  const move = ev => {
+    const y = ev.clientY;
+    const list = [...document.querySelectorAll(".sec-list")].filter(l => l.dataset.master === kind).find(l => { const r = l.parentElement.getBoundingClientRect(); return y >= r.top && y <= r.bottom; });
+    if (!list) return;
+    const next = [...list.children].filter(c => c !== wrap && c.dataset.id).find(c => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; });
+    list.insertBefore(line, next || null);
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+    const list = line.parentElement;
+    if (list) {
+      const sib = dir => { let x = line[dir]; if (x === wrap) x = x[dir]; return x && x.dataset.id ? rank(tasks.find(q => q.id === x.dataset.id)) : null; };
+      const a = sib("previousElementSibling"), b = sib("nextElementSibling");
+      const r = a !== null && b !== null ? (a + b) / 2 : a !== null ? a + 1000 : b !== null ? b - 1000 : rank(t);
+      const cat = list.dataset.cat;
+      update(t, { ...rankData(t, r), cat });
+      if (cat !== catOf(t)) desc(t.id, x => onList(x, t.master)).forEach(k => update(k, { cat }));
+    }
+    line.remove(); drag = null; render();
+  };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+}
+
+// ---- Modals: 7-day question and printout ----
+function modal(text, buttons, id) {
+  const m = el("div", "", "modal"); m.dataset.id = id || ""; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true");
+  const c = el("div", "", "modal-card"), r = el("div", "", "acts");
+  c.append(el("p", text));
+  buttons.forEach(([label, cls, fn]) => { const b = el("button", label, cls); b.onclick = () => { m.remove(); if (fn) fn(); }; r.append(b); });
+  c.append(r); m.append(c); document.body.append(m);
+  // Escape picks the last (gentlest) choice; no auto-focus, so a prompt never grabs what you're typing
+  const onKey = e => { if (!m.isConnected) return document.removeEventListener("keydown", onKey); if (e.key === "Escape") r.lastElementChild?.click(); };
+  document.addEventListener("keydown", onKey);
+  return m;
+}
+// The level reward card: an astronaut lifts a glowing reward crate above its head.
+function rewardModal(level, text, onClaim, onClose) {
+  const m = el("div", "", "modal reward-modal"), c = el("div", "", "reward-card"), acts = el("div", "", "acts");
+  m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", "Level " + level + " reward: " + text);
+  const cv = el("canvas", "", "reward-art"), d = devicePixelRatio || 1, W = 132, H = 124, S = 6;
+  cv.width = W * d; cv.height = H * d;
+  const ctx = cv.getContext("2d"); ctx.setTransform(d, 0, 0, d, 0, 0);
+  const trim = trimOf(level), still = stillMotion();
+  const onKey = e => { if (e.key === "Escape") close(); }; // Escape = Save for later
+  const close = () => { m.remove(); document.removeEventListener("keydown", onKey); if (onClose) onClose(); };
+  document.addEventListener("keydown", onKey);
+  const claim = el("button", "🚀 Claim now", "ok"); claim.onclick = () => { close(); onClaim(); };
+  const later = el("button", "Save for later", "link"); later.onclick = close;
+  acts.append(claim, later);
+  c.append(el("div", "Mission complete · Level " + level, "reward-kicker"), cv, el("div", "Reward unlocked", "reward-sub"), el("div", text, "reward-name"), acts);
+  m.append(c); document.body.append(m);
+  claim.focus({ preventScroll: true });
+  const box = (col, x, y, w, h) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+  function frame(now) {
+    if (!m.isConnected) return;
+    ctx.clearRect(0, 0, W, H);
+    const bob = still ? 0 : Math.round(Math.sin(now / 300) * 2), ax = (W - 8 * S) / 2, ay = H - 11 * S - 2;
+    // two pixel clouds drifting behind
+    const drift = still ? 0 : (now / 80) % (W + 40);
+    [[drift - 20, 22], [(drift + 70) % (W + 40) - 20, 70]].forEach(([x, y]) => { box("#fff", x, y, 24, 6); box("#fff", x + 6, y - 6, 12, 6); });
+    // arms up holding the crate
+    [[-1, -3], [8, -3]].forEach(([i, j]) => { box(OUTLINE, ax + i * S - 1, ay + j * S - 1 + bob, S + 2, 8 * S + 2); box("#fff", ax + i * S, ay + j * S + bob, S, 8 * S); });
+    pix(ctx, ASTRO, ax, ay + bob, S, OUTLINE, trim);
+    // the crate: gold with an orange ribbon and bow
+    const cx = ax - 2 * S, cy = ay - 8 * S + bob, cw = 12 * S, ch = 5 * S;
+    box("#8a5a00", cx - 1, cy - 1, cw + 2, ch + 2); box("#ffd43b", cx, cy, cw, ch); box("#fab005", cx, cy + ch - S, cw, S);
+    box("#e8590c", cx + 5 * S, cy, 2 * S, ch); box("#e8590c", cx + 3 * S, cy - S, 2 * S, S); box("#e8590c", cx + 7 * S, cy - S, 2 * S, S);
+    // twinkles around the crate
+    for (let k = 0; k < 4; k++) {
+      const on = still || Math.floor(now / 250 + k) % 3 === 0;
+      if (on) box(k % 2 ? "#1c7ed6" : "#fab005", [8, 116, 18, 108][k], [14, 20, 40, 44][k] + bob, 4, 4);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return m;
+}
+function syncPrompt() {
+  const now = Date.now();
+  const t = tasks.filter(x => promptDue(x, now)).sort((a, b) => a.createdAt - b.createdAt)[0];
+  const cur = document.querySelector(".modal.ask");
+  if (cur && (!t || cur.dataset.id !== t.id)) cur.remove();
+  if (t && !document.querySelector(".modal.ask")) {
+    const days = Math.floor((now - startOf(t)) / DAY);
+    modal("“" + cap(t.title) + "” has been open " + days + " days. Send it to the master list?",
+      [["Send to master list", "", () => sendToMaster(t)], ["Keep on TFT", "ghost", () => update(t, { keptAt: Date.now() })]], t.id).classList.add("ask");
+  }
+}
+
+// ---- Printout (PDF): compact list; TFT tasks get a blank row for handwritten notes ----
+const ageDays = t => Math.floor((Date.now() - startOf(t)) / DAY);
+const flat = (t, level = 0) => [{ text: printText(cap(t.title)), level, age: ageDays(t) >= ASK_DAYS ? ageDays(t) + "d" : "" },
+  ...children(t).flatMap(k => flat(k, Math.min(level + 1, 2)))];
+function printModel(v) {
+  const sections = [];
+  if (v === "shira") { // For Shira: each open item and its notes, with a blank line to write on
+    const open = shira.filter(x => !x.doneAt && !x.trashedAt).sort((a, b) => a.createdAt - b.createdAt);
+    const items = open.flatMap(x => { const notes = x.notes || []; return [{ text: printText(x.text), level: 0, blank: !notes.length }, ...notes.map((n, i) => ({ text: printText(n.text), level: 1, blank: i === notes.length - 1 }))]; });
+    if (open.length) sections.push({ heading: "For Shira", items });
+  }
+  if (v === "ask") { // grouped like the tab: each question, its notes, then a blank line for Mike's answer
+    qGroups().forEach(g => {
+      const items = g.qs.flatMap(q => {
+        const notes = q.notes || [];
+        return [{ text: printText(q.text), level: 0, blank: !notes.length }, ...notes.map((n, i) => ({ text: printText(n.text), level: 1, blank: i === notes.length - 1 }))];
+      });
+      const [label, flag] = groupLabel(g);
+      sections.push({ heading: "Ask Mike · " + label + (flag ? " (" + flag + ")" : ""), items });
+    });
+  }
+  [[false, "TFT"], [true, "Master list"]].forEach(([master, name]) => {
+    if (v !== "both" && v !== (master ? "master" : "today")) return;
+    CATS.forEach(c => {
+      const items = topTasks(master, c.id).flatMap(t => flat(t));
+      if (items.length) sections.push({ heading: name + " · " + c.name + " (" + items.length + ")", items, notes: !master });
+    });
+  });
+  const date = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  return { date, sections };
+}
+// ---- Astronauts on the printout: thin light-gray outlines only, no fills, to save ink ----
+function pdfAstro(doc, pose, x, y, px) {
+  const group = c => c === "." || !c ? "." : c === "h" ? "h" : "vl".includes(c) ? "v" : c; // helmet, visor, suit parts
+  const at = (i, j) => group(ASTRO[j] && ASTRO[j][i]);
+  // A very light tint on the visor (tiny area) so it reads as a helmet, not a robot
+  doc.setFillColor(228); doc.rect(x + 2 * px, y + px, 4 * px, 2 * px, "F");
+  doc.setLineWidth(.2); doc.setDrawColor(150);
+  // Each edge once: top/left wherever the neighbor differs, bottom/right only against empty space.
+  ASTRO.forEach((r, j) => [...r].forEach((c, i) => {
+    const g = group(c); if (g === ".") return;
+    const X = x + i * px, Y = y + j * px;
+    if (at(i, j - 1) !== g) doc.line(X, Y, X + px, Y);
+    if (at(i - 1, j) !== g) doc.line(X, Y, X, Y + px);
+    if (at(i, j + 1) === ".") doc.line(X, Y + px, X + px, Y + px);
+    if (at(i + 1, j) === ".") doc.line(X + px, Y, X + px, Y + px);
+  }));
+  const box = (bx, by, w, h) => doc.rect(x + bx * px, y + by * px, w * px, h * px);
+  const armDown = () => box(-1, 5, 1, 3), armUp = () => box(8, 2, 1, 3.6);
+  if (pose === "wave") { armDown(); armUp(); }
+  if (pose === "flag") {
+    armDown(); armUp();
+    doc.line(x + 9.5 * px, y - 3 * px, x + 9.5 * px, y + 11 * px); box(9.5, -3, 5, 3);
+  }
+  if (pose === "box") { box(-1, 1, 1, 3); armUp(); box(-1, -3.5, 10, 3.5); doc.line(x + 4 * px, y - 3.5 * px, x + 4 * px, y); }
+  if (pose === "laptop") { armDown(); box(8, 5, 2, 1); box(10.5, 2.5, 4, 3); doc.line(x + 10 * px, y + 6 * px, x + 15 * px, y + 6 * px); }
+}
+function makePdf(model) {
+  const doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
+  const L = 15, R = 195, TOP = 16, BOTTOM = 283, LH = 4.5, FS = 10.5;
+  let y = TOP;
+  const need = h => { if (y + h > BOTTOM) { doc.addPage(); y = TOP; } };
+  const font = (style, size, gray) => { doc.setFont("helvetica", style); doc.setFontSize(size); doc.setTextColor(gray); };
+  const rule = (x1, x2, gray) => { doc.setDrawColor(gray); doc.setLineWidth(0.2); doc.line(x1, y, x2, y); };
+  font("bold", 14, 20); doc.text("Task Quest", L, y);
+  pdfAstro(doc, "wave", L + doc.getTextWidth("Task Quest") + 4, y - 8.6, .8);
+  font("normal", 10, 110); doc.text(model.date, R, y, { align: "right" });
+  y += 3; rule(L, R, 190); y += 7;
+  if (!model.sections.length) { font("normal", FS, 110); doc.text("No open tasks.", L, y); }
+  model.sections.forEach(s => {
+    font("bold", 12, 30);
+    const head = doc.splitTextToSize(s.heading, R - L); // long headings wrap instead of running off the page
+    need(14 + (head.length - 1) * 5.2);
+    doc.text(head, L, y, { lineHeightFactor: 5.2 / (12 * 0.3528) });
+    y += (head.length - 1) * 5.2 + 2; rule(L, R, 200); y += 5;
+    s.items.forEach(it => {
+      const x = L + it.level * 5;
+      font("normal", 9, 120); const ageW = it.age ? doc.getTextWidth(it.age) + 3 : 0;
+      font("normal", FS, it.level ? 70 : 25);
+      const lines = doc.splitTextToSize((it.level ? "- " : "") + it.text, R - x - ageW);
+      need(lines.length * LH + (s.notes || it.blank ? 8 : 3));
+      doc.text(lines, x, y, { lineHeightFactor: LH / (FS * 0.3528) });
+      if (it.age) { font("normal", 9, 120); doc.text(it.age, R, y, { align: "right" }); }
+      y += (lines.length - 1) * LH + 1.8;
+      if (s.notes || it.blank) y += 5.5; // blank row for handwritten notes (TFT tasks, Ask Mike answers)
+      rule(x, R, 228); y += 4.6;
+    });
+    y += 3.5;
+  });
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i); font("normal", 7.5, 140); doc.text(i + " / " + pages, (L + R) / 2, 291, { align: "center" });
+    pdfAstro(doc, ["flag", "box", "laptop"][(i - 1) % 3], R - 14, 284.5, .72); // a different crew member on each page
+  }
+  return doc.output("blob");
+}
+const PDF_LIB = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+function loadPdfLib() {
+  if (window.jspdf) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const sc = document.createElement("script"); sc.src = PDF_LIB;
+    sc.onload = () => window.jspdf ? resolve() : reject(new Error("the PDF library didn’t start"));
+    sc.onerror = () => reject(new Error("couldn’t load the PDF library"));
+    document.head.append(sc);
+  });
+}
+async function downloadPrintout(v) {
+  const dl = await claude.use("downloads");
+  if (!dl) { $("status").textContent = "Saving files isn’t available here."; return; }
+  try {
+    await loadPdfLib();
+    await dl.save({ filename: ({ ask: "ask-mike-", shira: "for-shira-" }[v] || "task-quest-") + new Date().toISOString().slice(0, 10) + ".pdf", data: makePdf(printModel(v)) });
+  } catch (e) { if (!e || e.code !== "declined") showError(e); }
+}
+
+// ---- Ask Mike: questions to bring to Mike, with notes and replies; trash them, print them, or turn one into a task (no XP) ----
+let qRef = null, questions = [], noteFor = null, askFor = null;
+const liveQ = () => questions.filter(q => !q.trashedAt).sort((a, b) => a.createdAt - b.createdAt);
+const qUpdate = (q, patch) => qRef.doc(q.id).update(patch).catch(showError);
+function addQuestion(inp) {
+  const text = inp.value.trim().replace(/\s+/g, " ");
+  if (!text || !qRef) return;
+  inp.value = "";
+  qRef.add({ text, createdAt: Date.now(), notes: [] }).catch(showError);
+  markAskSeen(1000);
+}
+// ---- Links typed or pasted into any text (tasks, questions, For Shira items, notes) become tappable,
+// shown as a short label of where they go ("📧 Gmail email", "📄 Google Doc") and opened in a new tab. ----
+const URL_RE = /(https?:\/\/[^\s<>"]+|www\.[^\s<>"]+\.[^\s<>"]+|mailto:[^\s<>"]+)/gi;
+function linkLabel(url) {
+  if (/^mailto:/i.test(url)) return "✉️ " + decodeURIComponent(url.slice(7).split("?")[0]);
+  let u; try { u = new URL(url); } catch { return "🔗 link"; }
+  const h = u.hostname.replace(/^www\./, ""), p = u.pathname;
+  if (h === "mail.google.com") return "📧 Gmail email";
+  if (/^outlook\.(office|office365|live)\.com$/.test(h)) return "📧 Outlook email";
+  if (h === "docs.google.com") return p.startsWith("/spreadsheets") ? "📊 Google Sheet" : p.startsWith("/presentation") ? "📽️ Google Slides" : p.startsWith("/forms") ? "📋 Google Form" : "📄 Google Doc";
+  if (h === "drive.google.com") return "📁 Drive file";
+  if (h === "calendar.google.com") return "📅 Calendar event";
+  if (/(^|\.)zoom\.us$/.test(h) || h === "meet.google.com" || h === "teams.microsoft.com") return "🎥 Meeting link";
+  if (h === "wa.me" || h.endsWith("whatsapp.com")) return "💬 WhatsApp";
+  if (h.endsWith("notion.so") || h.endsWith("notion.site")) return "📝 Notion page";
+  if (h.endsWith("dropbox.com")) return "📦 Dropbox file";
+  if (h.endsWith("sharepoint.com") || h === "onedrive.live.com") return "📁 OneDrive file";
+  return "🔗 " + h;
+}
+// "email: Invoice from Topaz" / "email from: Yoeli" → a Gmail search that opens in whoever taps it's own mailbox.
+// Quoted ("…") it searches the exact subject and text may follow; unquoted it takes the rest of the line.
+const MAIL_QUOTED = /\bemail(\s+from)?\s*:\s*["“]([^"”]+)["”]/i, MAIL_REST = /\bemail(\s+from)?\s*:\s*(\S.*)$/i;
+function mailSearch(text) {
+  const m = (text || "").match(MAIL_QUOTED) || (text || "").match(MAIL_REST);
+  if (!m) return null;
+  const from = !!m[1], quoted = MAIL_QUOTED.test(m[0]), what = m[2].trim();
+  const q = from ? "from:(" + what + ")" : quoted ? 'subject:"' + what + '"' : "subject:(" + what + ")";
+  return { at: m.index, len: m[0].length, what, from, url: "https://mail.google.com/mail/#search/" + encodeURIComponent(q) };
+}
+const hasLink = text => new RegExp(URL_RE.source, "i").test(text || "") || !!mailSearch(text);
+// Text → nodes: the email search (if any) and every link become small tappable labels.
+function linkify(text) {
+  const ms = mailSearch(text);
+  if (!ms) return linkUrls(text);
+  const frag = document.createDocumentFragment();
+  const a = el("a", ms.from ? "📧 Emails from " + ms.what : "📧 Find “" + ms.what + "”", "inlink");
+  a.href = ms.url; a.target = "_blank"; a.rel = "noopener"; a.title = "Search Gmail"; a.onclick = e => e.stopPropagation();
+  frag.append(linkUrls(text.slice(0, ms.at)), a, linkUrls(text.slice(ms.at + ms.len)));
+  return frag;
+}
+function linkUrls(text) {
+  const frag = document.createDocumentFragment();
+  let last = 0;
+  (text || "").replace(URL_RE, (m, _x, at) => {
+    const url = m.replace(/[),.;:!?]+$/, ""), href = /^www\./i.test(url) ? "https://" + url : url;
+    frag.append(text.slice(last, at));
+    const a = el("a", linkLabel(href), "inlink"); a.href = href; a.target = "_blank"; a.rel = "noopener"; a.title = href;
+    a.onclick = e => e.stopPropagation(); // open the link, don't edit or expand
+    frag.append(a);
+    last = at + url.length;
+    return m;
+  });
+  frag.append(text.slice(last));
+  return frag;
+}
+const linkText = (text, cls) => { const d = el("div", "", cls); d.append(linkify(text)); return d; };
+// For the printout: links as their plain label (no emoji, which the PDF font can't draw).
+const printText = text => { const ms = mailSearch(text); if (ms) text = text.slice(0, ms.at) + "[Gmail: " + (ms.from ? "from " : "") + ms.what + "]" + text.slice(ms.at + ms.len); return printUrls(text); };
+const printUrls = text => (text || "").replace(URL_RE, m => { const u = m.replace(/[),.;:!?]+$/, ""); return "[" + linkLabel(/^www\./i.test(u) ? "https://" + u : u).replace(/^\S+\s/, "") + "]" + m.slice(u.length); });
+
+// Ask Mike and For Shira items are edited like tasks: click the text, change it, Enter/Save (Escape/Cancel drops it).
+let itemEdit = null, itemEditSave = null; // which item is open ("q:id" / "s:id") and how to save it
+function itemTitle(key, text, save) {
+  if (itemEdit === key) {
+    const box = el("div", "", "editbox"), inp = el("input"), btns = el("div", "", "acts"), b = el("button", "Save"), c = el("button", "Cancel", "link");
+    inp.value = text; inp.maxLength = INPUT_MAX; inp.setAttribute("autocapitalize", "sentences"); inp.setAttribute("aria-label", "Edit");
+    const done = keep => { const v = inp.value.trim().replace(/\s+/g, " "); itemEdit = itemEditSave = null; if (keep && v && v !== text) save(v); render(); };
+    itemEditSave = () => done(true); // used when clicking outside: keep what was typed
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") done(true); if (e.key === "Escape") done(false); });
+    b.onclick = () => done(true); c.onclick = () => done(false);
+    btns.append(b, c); box.append(inp, btns); box.onclick = e => e.stopPropagation();
+    setTimeout(() => { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); });
+    return box;
+  }
+  const t = linkText(text, "title editable"); t.title = "Click to edit";
+  t.onclick = e => { e.stopPropagation(); itemEdit = key; noteFor = sNoteFor = null; render(); };
+  return t;
+}
+
+// Shared by Ask Mike and For Shira: an item's dated notes, and the box to add one.
+function noteLines(item, save) {
+  return (item.notes || []).map((n, i) => {
+    const line = el("div", "", "qnote"), del = el("button", "×", "link");
+    del.title = "Delete note"; del.setAttribute("aria-label", "Delete note");
+    del.onclick = e => { e.stopPropagation(); save((item.notes || []).filter((_, k) => k !== i)); };
+    const txt = el("span", "", "grow"); txt.append(linkify(n.text));
+    line.append(txt, el("span", fmtDate(n.at), "when"), del);
+    return line;
+  });
+}
+function noteInput(item, placeholder, save, close) {
+  const add = el("div", "", "add"), inp = el("input"), b = el("button", "Add");
+  inp.placeholder = placeholder; inp.maxLength = INPUT_MAX; inp.setAttribute("autocapitalize", "sentences");
+  const go = () => { const text = inp.value.trim(); if (!text) return; close(); save([...(item.notes || []), { text, at: Date.now() }]); };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") go(); if (e.key === "Escape") { close(); render(); } });
+  b.onclick = go; add.append(inp, b); add.style.paddingTop = "6px";
+  setTimeout(() => inp.focus());
+  return add;
+}
+function trashQuestion(q) {
+  qUpdate(q, { trashedAt: Date.now() });
+  toast("Question moved to trash", [["Undo", "", () => qUpdate(q, { trashedAt: null })]]);
+}
+function questionToTask(q) {
+  const notes = (q.notes || []).map(n => n.text).join("; ");
+  const go = (master, cat) => {
+    addTask({ value: q.text + (notes ? " — " + notes : "") }, { cat, master }, true); // an explicit choice: no duplicate check
+    qUpdate(q, { trashedAt: Date.now() }); // the question rests in Ask Mike's trash, restorable
+    toast("Turned into a task on " + (master ? "the Master list" : "TFT"), []);
+  };
+  modal("Turn “" + q.text + "” into a task. Where should it go?", [
+    ["TFT · " + CATS[0].name, "", () => go(false, CATS[0].id)], ["TFT · " + CATS[1].name, "", () => go(false, CATS[1].id)],
+    ["Master · " + CATS[0].name, "ghost", () => go(true, CATS[0].id)], ["Master · " + CATS[1].name, "ghost", () => go(true, CATS[1].id)],
+    ["Cancel", "link"]]);
+}
+// Questions grouped by the task they're about (oldest group first), general questions last.
+function qGroups() {
+  const by = new Map();
+  liveQ().forEach(q => { const k = q.taskId || ""; if (!by.has(k)) by.set(k, []); by.get(k).push(q); });
+  const linked = [...by.keys()].filter(k => k).map(k => ({ key: k, task: tasks.find(t => t.id === k), qs: by.get(k) }));
+  return [...linked, ...(by.has("") ? [{ key: "", task: null, qs: by.get("") }] : [])];
+}
+function groupLabel(g) {
+  if (!g.key) return ["General", ""];
+  if (!g.task) return ["About a removed task", ""];
+  return ["About: " + cap(g.task.title), g.task.done ? "task is done, still needed?" : g.task.trashedAt ? "task is in the trash" : g.task.shiraAt ? "sent to Shira" : ""];
+}
+function openQuestions(taskId) {
+  setTab("ask");
+  setTimeout(() => $("qg-" + taskId)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+}
+function askBox(t) {
+  const add = el("div", "", "add"), inp = el("input"), b = el("button", "Add");
+  inp.placeholder = "Question for Mike about this task…"; inp.maxLength = INPUT_MAX; inp.setAttribute("autocapitalize", "sentences");
+  const go = () => {
+    const text = inp.value.trim().replace(/\s+/g, " ");
+    if (!text || !qRef) return;
+    askFor = null;
+    qRef.add({ text, createdAt: Date.now(), notes: [], taskId: t.id }).catch(showError);
+    markAskSeen(1000);
+    toast("Added to Ask Mike", [["See it", "", () => openQuestions(t.id)]]);
+  };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") go(); if (e.key === "Escape") { askFor = null; render(); } });
+  b.onclick = go;
+  add.append(inp, b);
+  const n = liveQ().filter(q => q.taskId === t.id).length, box = el("div");
+  if (n) { const see = el("button", "See " + n + " question" + (n > 1 ? "s" : "") + " in Ask Mike →", "link"); see.onclick = () => { askFor = null; openQuestions(t.id); }; see.style.paddingLeft = "0"; box.append(see); }
+  box.append(add); box.style.paddingBottom = "10px";
+  setTimeout(() => inp.focus());
+  return box;
+}
+function questionCard(q) {
+  const wrap = el("div", "", "row-wrap"), row = el("div", "", "row"), left = el("div", "", "grow"), acts = el("div", "", "acts");
+  left.append(itemTitle("q:" + q.id, q.text, text => qUpdate(q, { text })), el("div", formatAdded(q), "subline"));
+  left.append(...noteLines(q, notes => qUpdate(q, { notes })));
+  const tr = fill(el("button", "", "corner"), "trash"); tr.title = "Trash"; tr.setAttribute("aria-label", "Trash"); tr.onclick = () => trashQuestion(q);
+  const nb = el("button", "Add note", "ghost"); nb.onclick = () => { noteFor = noteFor === q.id ? null : q.id; render(); };
+  const tb = el("button", "→ Task", "ghost"); tb.onclick = () => questionToTask(q);
+  acts.append(nb, tb);
+  row.append(left, tr, acts); wrap.append(row);
+  if (noteFor === q.id) wrap.append(noteInput(q, "Note, context or Mike’s answer…", notes => qUpdate(q, { notes }), () => { noteFor = null; }));
+  return wrap;
+}
+function renderAsk() {
+  const list = $("askList"), qs = liveQ();
+  list.replaceChildren();
+  $("askHead").textContent = "Questions (" + qs.length + ")";
+  if (!qs.length) list.append(el("div", "No questions yet. Add one above.", "muted"));
+  if (qs.length > 15) list.append(el("div", qs.length + " open questions. Time to go through them with Mike?", "qwarn"));
+  const groups = qGroups(), many = groups.length > 1 || (groups[0] && groups[0].key);
+  groups.forEach(g => {
+    if (many) {
+      const [label, flag] = groupLabel(g), h = el("div", "", "qgroup-head"); if (g.key) h.id = "qg-" + g.key;
+      h.append(el("span", label + " (" + g.qs.length + ")")); if (flag) h.append(el("span", flag, "flag"));
+      list.append(h);
+    }
+    g.qs.forEach(q => list.append(questionCard(q)));
+  });
+  const trashed = questions.filter(q => q.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt), tl = $("askTrash");
+  $("askTrashSum").textContent = "Trash (" + trashed.length + ")";
+  tl.replaceChildren();
+  if (!trashed.length) tl.append(el("div", "Nothing here.", "muted"));
+  trashed.forEach(q => {
+    const row = el("div", "", "row"), r = el("button", "Restore", "ghost"), d = el("button", "Delete", "link");
+    r.onclick = () => qUpdate(q, { trashedAt: null });
+    d.onclick = () => modal("Delete this question for good?", [["Delete", "", () => qRef.doc(q.id).delete().catch(showError)], ["Cancel", "link"]]);
+    row.append(el("div", q.text, "grow"), r, d); tl.append(row);
+  });
+}
+
+// ---- For Shira: one list of things Mike passes to Shira (tasks, access, info), with notes. No XP. ----
+let sRef = null, shira = [], sNoteFor = null;
+const sUpdate = (x, patch) => sRef.doc(x.id).update(patch).catch(showError);
+function addShira(inp, force = false) {
+  const text = inp.value.trim().replace(/\s+/g, " ");
+  if (!text || !sRef) return;
+  if (!force) { const m = findSimilar(text); if (m) return dupWarn(m, () => addShira(inp, true)); }
+  inp.value = "";
+  sRef.add({ text, createdAt: Date.now(), notes: [] }).catch(showError);
+}
+// "→ Shira" on a task: it (and its follow-ups) leave Mike's lists and land in For Shira.
+function handToShira(t) {
+  if (!sRef) return;
+  const at = Date.now();
+  cascade(t, live, { shiraAt: at });
+  sRef.add({ text: t.title, createdAt: at, notes: [], fromTaskId: t.id }).catch(showError);
+  toast("Sent to Shira", [["Undo", "", () => backToMike(t.id)]]);
+}
+// Send a handed-off task back to Mike's list and remove it from For Shira.
+function backToMike(taskId) {
+  const t = tasks.find(x => x.id === taskId);
+  if (t && t.shiraAt) cascade(t, x => x.shiraAt === t.shiraAt, { shiraAt: null });
+  shira.filter(x => x.fromTaskId === taskId).forEach(x => sRef.doc(x.id).delete().catch(showError));
+}
+function shiraCard(x) {
+  const wrap = el("div", "", "row-wrap"), row = el("div", "", "row"), left = el("div", "", "grow"), acts = el("div", "", "acts");
+  const from = x.fromTaskId && tasks.find(t => t.id === x.fromTaskId);
+  wrap.dataset.id = x.id;
+  left.append(itemTitle("s:" + x.id, x.text, text => sUpdate(x, { text })), el("div", formatAdded(x) + (x.fromTaskId ? " · from Mike’s list" : ""), "subline"));
+  left.append(...noteLines(x, notes => sUpdate(x, { notes })));
+  const tr = fill(el("button", "", "corner"), "trash"); tr.title = "Trash"; tr.setAttribute("aria-label", "Trash");
+  tr.onclick = () => { sUpdate(x, { trashedAt: Date.now() }); toast("Moved to trash", [["Undo", "", () => sUpdate(x, { trashedAt: null })]]); };
+  const nb = el("button", "Add note", "ghost"); nb.onclick = () => { sNoteFor = sNoteFor === x.id ? null : x.id; render(); };
+  acts.append(nb);
+  if (from && from.shiraAt) { const bk = el("button", "↩ To Mike", "ghost"); bk.title = "Give it back to Mike’s list"; bk.onclick = () => backToMike(x.fromTaskId); acts.append(bk); }
+  const dn = el("button", "✓ Done", "ok"); dn.onclick = () => sUpdate(x, { doneAt: Date.now() }); acts.append(dn);
+  row.append(left, tr, acts); wrap.append(row);
+  if (sNoteFor === x.id) wrap.append(noteInput(x, "Note or reply…", notes => sUpdate(x, { notes }), () => { sNoteFor = null; }));
+  return wrap;
+}
+function renderShira() {
+  const box = $("shiraLists"), open = shira.filter(x => !x.doneAt && !x.trashedAt).sort((a, b) => a.createdAt - b.createdAt);
+  box.replaceChildren();
+  const card = el("div", "", "card"), list = el("div", "", "sec-list");
+  card.append(el("h2", "For Shira" + (open.length ? " (" + open.length + ")" : "")));
+  if (!open.length) list.append(el("div", "Nothing here.", "muted"));
+  open.forEach(x => list.append(shiraCard(x)));
+  card.append(list); box.append(card);
+  const done = shira.filter(x => x.doneAt && !x.trashedAt).sort((a, b) => b.doneAt - a.doneAt), dl = $("shiraDone");
+  $("shiraDoneSum").textContent = "Done (" + done.length + ")"; dl.replaceChildren();
+  if (!done.length) dl.append(el("div", "Nothing here.", "muted"));
+  done.forEach(x => { const row = el("div", "", "row"), r = el("button", "Reopen", "ghost"); r.onclick = () => sUpdate(x, { doneAt: null }); row.append(el("div", x.text, "grow done"), r); dl.append(row); });
+  const gone = shira.filter(x => x.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt), tl = $("shiraTrash");
+  $("shiraTrashSum").textContent = "Trash (" + gone.length + ")"; tl.replaceChildren();
+  if (!gone.length) tl.append(el("div", "Nothing here.", "muted"));
+  gone.forEach(x => {
+    const row = el("div", "", "row"), r = el("button", "Restore", "ghost"), d = el("button", "Delete", "link");
+    r.onclick = () => sUpdate(x, { trashedAt: null });
+    d.onclick = () => modal("Delete this for good?", [["Delete", "", () => sRef.doc(x.id).delete().catch(showError)], ["Cancel", "link"]]);
+    row.append(el("div", x.text, "grow"), r, d); tl.append(row);
+  });
+}
+
+// ---- Tips: notes pinned to one button or spot in the app ("Done finishes this one, its follow-ups stay").
+// Someone picks the spot, writes the note, and it shows as a bubble pointing there for everyone,
+// until someone taps "Got it", which closes it for all (the team leaves it for Mike). One bubble at a time. ----
+let tipsRef = null, tips = [], picking = false;
+function markSeen(tip) {
+  const at = Date.now();
+  tipsRef.doc(tip.id).update({ seenAt: at }).catch(showError);
+  tips = tips.map(x => x.id === tip.id ? { ...x, seenAt: at } : x);
+  showTip();
+}
+function tipTarget(tip) {
+  const g = tip.target || {};
+  if (g.taskId && g.btn) return document.querySelector('.row-wrap[data-id="' + g.taskId + '"] > .row [data-btn="' + g.btn + '"]');
+  if (g.taskId) return document.querySelector('.row-wrap[data-id="' + g.taskId + '"]');
+  return g.sel ? document.querySelector(g.sel) : null;
+}
+// The first unseen tip whose spot is on screen right now gets the bubble.
+function showTip() {
+  document.querySelectorAll(".tipbubble").forEach(b => b.remove());
+  document.querySelectorAll(".tiptarget").forEach(x => x.classList.remove("tiptarget"));
+  if (picking || document.querySelector(".modal")) return;
+  for (const tip of tips.filter(x => !x.seenAt).sort((a, b) => a.createdAt - b.createdAt)) {
+    const t = tipTarget(tip);
+    if (!t || !t.offsetParent) continue;
+    const b = el("div", "", "tipbubble"), acts = el("div", "", "acts"), ok = el("button", "Got it");
+    b.setAttribute("role", "note");
+    ok.onclick = () => markSeen(tip);
+    acts.append(ok); b.append(el("div", "💡 Tip", "who"), el("div", tip.text), acts);
+    document.body.append(b); t.classList.add("tiptarget");
+    const r = t.getBoundingClientRect(), bw = b.offsetWidth, bh = b.offsetHeight;
+    const left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2));
+    const below = r.bottom + bh + 16 < innerHeight || r.top < bh + 16;
+    b.classList.add(below ? "below" : "above");
+    b.style.left = left + scrollX + "px";
+    b.style.top = (below ? r.bottom + 12 : r.top - bh - 12) + scrollY + "px";
+    b.style.setProperty("--ax", Math.max(14, Math.min(bw - 26, r.left + r.width / 2 - left - 6)) + "px");
+    return;
+  }
+}
+addEventListener("resize", () => showTip());
+// Picking the spot: everything gets a dashed outline on hover; the next click chooses (and does nothing else).
+function startPicking() {
+  picking = true; document.body.classList.add("picking"); showTip();
+  const bar = el("div", "", "pickbar"), cancel = el("button", "Cancel");
+  bar.append(el("span", "💡 Switch tabs if needed, then click the button or spot your tip should point at"), cancel);
+  document.body.append(bar);
+  const stop = () => { picking = false; document.body.classList.remove("picking"); bar.remove(); document.removeEventListener("click", pick, true); showTip(); };
+  cancel.onclick = e => { e.stopPropagation(); stop(); };
+  function pick(e) {
+    if (bar.contains(e.target) || e.target.closest(".tabs")) return; // tabs still switch, to reach the right spot
+    e.preventDefault(); e.stopPropagation();
+    const btn = e.target.closest("button"), row = e.target.closest(".row-wrap[data-id]"), task = row && tasks.find(t => t.id === row.dataset.id);
+    let target = null, label = "";
+    if (task && btn && btn.dataset.btn) { target = { taskId: task.id, btn: btn.dataset.btn }; label = "“" + (btn.getAttribute("aria-label") || btn.textContent.trim()) + "” on “" + cap(task.title) + "”"; }
+    else if (task) { target = { taskId: task.id }; label = "the task “" + cap(task.title) + "”"; }
+    else { const spot = e.target.closest("main [id]"); if (spot) { target = { sel: "#" + spot.id }; label = "“" + (spot.textContent.trim().slice(0, 40) || spot.id) + "”"; } }
+    if (!target) return; // not something a tip can point at: keep picking
+    stop(); composeTip(target, label);
+  }
+  document.addEventListener("click", pick, true);
+}
+function composeTip(target, label) {
+  const m = modal("Tip for: " + label, [["Show tip", "", () => {}], ["Cancel", "link"]]);
+  const box = el("div", "", "tipcompose"), ta = el("textarea");
+  ta.placeholder = "What should they know? e.g. Done finishes this task; its follow-ups stay on the list.";
+  box.append(ta); m.querySelector("p").after(box);
+  const show = m.querySelector(".acts button");
+  show.onclick = () => { const text = ta.value.trim(); if (!text) { ta.focus(); return; } m.remove(); tipsRef.add({ text, target, label, createdAt: Date.now() }).catch(showError); };
+  setTimeout(() => ta.focus());
+}
+// The 💡 Tips list: every tip, whether it's still waiting or was read, delete; and "Leave a new tip".
+function tipsPanel() {
+  const m = modal("Tips point at a button or spot and stay until someone taps “Got it” (leave that to Mike).", [["Leave a new tip", "", startPicking], ["Close", "link"]]);
+  const list = el("div", "", "tiplist");
+  if (!tips.length) list.append(el("div", "No tips yet.", "muted"));
+  tips.slice().sort((a, b) => b.createdAt - a.createdAt).forEach(tip => {
+    const row = el("div", "", "row"), left = el("div", "", "grow"), del = el("button", "Delete", "link");
+    const gone = tip.target && tip.target.taskId && !tasks.some(t => t.id === tip.target.taskId && live(t));
+    const status = tip.seenAt ? "read " + fmtDate(tip.seenAt) : gone ? "that task is finished or gone" : "waiting";
+    left.append(el("div", tip.text), el("div", "On " + tip.label + " · " + status, "muted"));
+    del.onclick = () => { tipsRef.doc(tip.id).delete().catch(showError); row.remove(); };
+    row.append(left, del); list.append(row);
+  });
+  m.querySelector("p").after(list);
+}
+
+// ---- Rendering ----
+const TABS = ["today", "master", "rewards", "ask", "shira"];
+// Questions count as "seen" once Ask Mike has been opened on this device; newer ones raise the TFT notice.
+const ASK_SEEN = "tq.askSeen";
+const askSeenAt = () => { try { return +localStorage.getItem(ASK_SEEN) || 0; } catch { return 0; } };
+// Seen: on opening Ask Mike, on "Later", and right after adding a question yourself (+1 s for its timestamp).
+function markAskSeen(extra = 0) { try { localStorage.setItem(ASK_SEEN, Date.now() + extra); } catch {} if ($("askCount")) renderAskNotice(); }
+function renderAskNotice() {
+  const open = liveQ(), fresh = open.filter(q => q.createdAt > askSeenAt()), n = $("askNotice"), b = $("askCount");
+  b.hidden = !open.length; b.textContent = open.length;
+  n.replaceChildren(); n.hidden = !fresh.length;
+  if (!fresh.length) return;
+  const txt = el("div", "", "grow"), go = el("button", "Answer", "ok"), later = el("button", "Later", "link");
+  txt.append(el("div", "❓ " + (fresh.length === 1 ? "A new question for you" : fresh.length + " new questions for you")), el("div", fresh.length === 1 ? "“" + fresh[0].text.slice(0, 80) + "”" : "In Ask Mike", "muted"));
+  go.onclick = () => setTab("ask");
+  later.onclick = () => markAskSeen();
+  n.append(txt, later, go);
+}
+function setTab(name) {
+  if (name === "ask") markAskSeen();
+  document.body.classList.toggle("on-tft", name === "today");
+  $("launchBar").classList.toggle("stuck", name === "today" && $("topCard").getBoundingClientRect().bottom < 0);
+  $("trashSum").parentElement.hidden = name === "ask" || name === "shira"; // these tabs have their own trash
+  TABS.forEach(n => {
+    $(n + "View").classList.toggle("off", n !== name);
+    $("tab" + cap(n)).classList.toggle("on", n === name);
+  });
+  fitTitles();
+  focusAdd(name);
+  showTip();
+}
+// Every button a task row can show. `top`: only on a top-level task, not on a nested follow-up.
+const BUTTONS = {
+  followUp: { label: "Add follow-up", cls: "ghost", tip: "Add a follow-up", run: toggleFollowUp },
+  toMaster: { label: "→ Master", cls: "ghost", tip: "Send to master list", run: moveToMaster, top: true },
+  trash:    { icon: "trash", cls: "corner", tip: "Trash", run: trashTask },
+  handoff:  { label: "→S", cls: "corner sbadge", tip: "Send to Shira", run: handToShira },
+  done:     { label: () => "✓ Done +" + nextXp, cls: "ok", tip: () => "Done, +" + nextXp + " XP", run: completeTask },
+  toToday:  { label: "Send to TFT", cls: "ghost", run: sendToToday, top: true },
+  reopen:   { label: "Reopen", cls: "ghost", run: reopenTask },
+  revive:   { label: "Revive", cls: "ghost", run: reviveTask }
+};
+// What each list shows: its buttons, an optional corner button, whether rows can be dragged, whether follow-ups nest.
+const MODES = {
+  open:   { buttons: ["followUp", "toMaster", "done"], corner: "trash", edit: true, drag: true, nest: true },
+  master: { buttons: ["followUp", "toToday"], corner: "trash", edit: true, drag: true, nest: true, age: true },
+  done:   { buttons: ["followUp", "reopen"] },
+  trash:  { buttons: ["revive"] }
+};
+const val = v => typeof v === "function" ? v() : v;
+function button(spec, t) {
+  const b = fill(el("button", "", spec.cls), spec.icon, val(spec.label));
+  b.dataset.btn = Object.keys(BUTTONS).find(k => BUTTONS[k] === spec) || "";
+  if (spec.tip) { b.title = val(spec.tip); b.setAttribute("aria-label", val(spec.tip)); }
+  b.onclick = () => spec.run(t, b);
+  return b;
+}
+// Up to two main lines (title), one smaller line (title overflow · parent · dates), then the buttons.
+function taskText(t, mode, nested) {
+  const left = el("div", "", "grow");
+  const ttl = el("div", cap(t.title), mode === "done" ? "ttl done" : "ttl title"); ttl.dataset.full = cap(t.title);
+  if (hasLink(t.title)) { ttl.replaceChildren(linkify(cap(t.title))); ttl.dataset.rich = "1"; } // links: keep the nodes, no splitting
+  const parent = !nested && tasks.find(p => p.id === t.parentId);
+  const bits = [];
+  if (parent) bits.push("↳ follow-up to " + cap(parent.title));
+  bits.push(mode === "trash" ? "Deletes in " + Math.max(0, Math.ceil(KEEP_DAYS - (Date.now() - t.trashedAt) / DAY)) + " days" : formatAdded(t));
+  const sub = el("div", "", "subline");
+  sub.append(el("span", "", "rest"), document.createTextNode(bits.join(" · ")));
+  left.append(ttl, sub);
+  left.onclick = () => left.classList.toggle("full");
+  // Click a task's title to edit it in place (TFT and Master list); clicking elsewhere still shows more/less.
+  if (mode === "open" || mode === "master") {
+    ttl.classList.add("editable"); ttl.title = "Click to edit";
+    ttl.onclick = e => { e.stopPropagation(); toggleEdit(t); };
+    if (editFor === t.id) ttl.replaceWith(editBox(t));
+  }
+  return left;
+}
+function followUpBox(t) {
+  const add = el("div", "", "add"), inp = el("input"), b = el("button", "Add");
+  inp.placeholder = "Follow-up task…"; inp.maxLength = INPUT_MAX; inp.setAttribute("autocapitalize", "sentences");
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") addTask(inp, { parent: t }); });
+  b.onclick = () => addTask(inp, { parent: t });
+  add.append(inp, b);
+  setTimeout(() => inp.focus());
+  return add;
+}
+function taskRow(t, mode, nested) {
+  const cfg = MODES[mode];
+  const wrap = el("div", "", "row-wrap"), row = el("div", "", "row"), acts = el("div", "", "acts");
+  wrap.dataset.id = t.id;
+  if (editFor === t.id) wrap.classList.add("editing");
+  if (cfg.drag && !nested) {
+    const h = el("span", "⋮⋮", "handle");
+    h.addEventListener("pointerdown", e => startDrag(e, wrap, t));
+    row.append(h);
+  }
+  cfg.buttons.map(k => BUTTONS[k]).filter(s => !(s.top && nested)).forEach(s => acts.append(button(s, t)));
+  if (cfg.age) {
+    const d = ageDays(t);
+    if (d >= ASK_DAYS) { const a = el("span", d + "d", "age" + (d >= 30 ? " old" : "")); a.title = "Open " + d + " days"; acts.prepend(a); }
+  }
+  row.append(taskText(t, mode, nested));
+  if (cfg.edit && !nested) row.append(button(BUTTONS.handoff, t));
+  if (mode === "open" || mode === "master") { // ❓ in the corner: add a question about this task (it lives in Ask Mike)
+    const n = liveQ().filter(q => q.taskId === t.id).length;
+    const qc = el("button", n ? "❓ " + n : "❓", "corner qcorner" + (n ? " has" : ""));
+    qc.title = n ? n + " open question" + (n > 1 ? "s" : "") + " for Mike · add another" : "Add a question for Mike about this task";
+    qc.setAttribute("aria-label", qc.title);
+    qc.onclick = () => { askFor = askFor === t.id ? null : t.id; followUpFor = null; editFor = null; render(); };
+    row.append(qc);
+  }
+  if (cfg.corner) row.append(button(BUTTONS[cfg.corner], t));
+  row.append(acts); wrap.append(row);
+  if (followUpFor === t.id) wrap.append(followUpBox(t));
+  if (askFor === t.id) wrap.append(askBox(t));
+  const kids = cfg.nest ? children(t) : [];
+  if (kids.length) {
+    const open = expanded.has(t.id);
+    const tg = el("button", (open ? "▾ " : "▸ ") + kids.length + " follow-up" + (kids.length > 1 ? "s" : ""), "pill");
+    tg.onclick = () => { open ? expanded.delete(t.id) : expanded.add(t.id); render(); };
+    const box = el("div", "", "nest" + (open ? "" : " collapsed"));
+    kids.forEach(k => box.append(taskRow(k, mode, true)));
+    wrap.append(tg, box);
+  }
+  return wrap;
+}
+function renderSection(container, master) {
+  container.replaceChildren();
+  CATS.forEach(c => {
+    const card = el("div", "", "card"), list = el("div", "", "sec-list");
+    list.dataset.cat = c.id; list.dataset.master = master ? "1" : "0";
+    const items = topTasks(master, c.id);
+    if (!items.length) list.append(el("div", "Nothing here.", "muted"));
+    items.forEach(t => list.append(taskRow(t, master ? "master" : "open")));
+    card.append(el("h2", c.name), list); container.append(card);
+  });
+}
+function renderFolded(id, sumId, label, items, mode) {
+  $(sumId).textContent = label + " (" + items.length + ")";
+  $(id).replaceChildren(...items.map(t => taskRow(t, mode)));
+}
+function render() {
+  if (drag) return;
+  renderAsk();
+  renderAskNotice();
+  renderShira();
+  const now = Date.now(), s = computeStats(tasks, now);
+  nextXp = s.nextXp;
+  $("xpbar").style.width = (s.intoLevel / XP_PER_LEVEL * 100) + "%";
+  const rk = rankFor(s.level), pad = $("pad");
+  $("fuelLabel").textContent = "Lv " + s.level + " · " + rk.name + " · Fuel " + s.intoLevel + "/" + XP_PER_LEVEL;
+  if (pad.dataset.rank !== rk.name) { pad.innerHTML = pixSvg(rk.rows, 2, "#868e96", rk.colors); pad.dataset.rank = rk.name; }
+  $("pad").classList.toggle("ready", s.intoLevel / XP_PER_LEVEL >= .8);
+  $("today").textContent = s.today; $("best").textContent = s.best; $("streak").textContent = s.streak;
+  const b = $("banner"); b.textContent = bannerText(s); b.hidden = !b.textContent;
+  renderSection($("lists"), false);
+  renderSection($("masterLists"), true);
+  renderFolded("done", "doneSum", "Completed", tasks.filter(t => t.done && now - t.doneAt < KEEP_DAYS * DAY).sort((a, b) => b.doneAt - a.doneAt), "done");
+  renderFolded("trash", "trashSum", "Trash", tasks.filter(t => t.trashedAt).sort((a, b) => b.trashedAt - a.trashedAt), "trash");
+  renderRewards();
+  syncPrompt();
+  fitTitles();
+  showTip();
+}
+
+// Let the title use up to two lines; whatever doesn't fit continues at the start of the smaller line.
+const meas = document.createElement("canvas").getContext("2d");
+function fitTitles() {
+  document.querySelectorAll(".ttl").forEach(s => {
+    if (s.dataset.rich) return; // a title with links keeps its link labels (two lines, then "more")
+    const full = s.dataset.full, rest = s.parentElement.querySelector(".rest");
+    s.textContent = full; rest.textContent = "";
+    const w = s.clientWidth;
+    if (!w) return;
+    meas.font = getComputedStyle(s).font;
+    if (meas.measureText(full).width <= w - 2) return;
+    const words = full.split(" ");
+    let n = 0;
+    for (let line = 0; line < 2 && n < words.length; line++) {
+      let k = n;
+      while (k < words.length && meas.measureText(words.slice(n, k + 1).join(" ")).width <= w - 4) k++;
+      if (k === n) return; // a single very long word: let the clamp handle it
+      n = k;
+    }
+    if (n >= words.length) return;
+    s.textContent = words.slice(0, n).join(" ");
+    rest.textContent = words.slice(n).join(" ") + " · ";
+  });
+  // A task whose small line is cut off gets a "more" hint (tap to see it all, tap again for less).
+  document.querySelectorAll(".grow").forEach(g => {
+    const sub = g.querySelector(".subline");
+    const tt = g.querySelector(".ttl[data-rich]"); // titles with links clamp at two lines too
+    if (sub && !g.classList.contains("full")) g.classList.toggle("expandable", sub.scrollHeight > sub.clientHeight + 1 || !!(tt && tt.scrollHeight > tt.clientHeight + 1));
+  });
+}
+let fitTimer;
+window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitTitles, 100); });
+
+// ---- Start ----
+// Put the cursor in a tab's "Add a task" box. Only with a mouse/keyboard, so phones don't pop the keyboard open.
+function focusAdd(name) {
+  const box = $({ today: "todayAdd", master: "masterAdd", ask: "askAdd", shira: "shiraView" }[name] || "");
+  if (box && matchMedia("(pointer: fine)").matches) box.querySelector("input")?.focus({ preventScroll: true });
+}
+function addBox(master) {
+  const box = el("div"), inp = el("input"), btns = el("div", "", "cats");
+  box.append(el("h2", "Add a task"));
+  inp.placeholder = "What needs doing?"; inp.maxLength = INPUT_MAX; inp.style.width = "100%";
+  inp.setAttribute("autocapitalize", "sentences");
+  CATS.forEach(c => {
+    const b = el("button", "+ " + c.name, "cat");
+    b.onclick = () => { if (!inp.value.trim()) { inp.focus(); return; } addTask(inp, { cat: c.id, master }); };
+    btns.append(b);
+  });
+  box.append(inp, btns); return box;
+}
+const docsOf = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+async function init() {
+  $("todayAdd").append(addBox(false)); $("masterAdd").append(addBox(true));
+  focusAdd("today");
+  document.body.classList.add("on-tft");
+  // The gauge is "stuck" once the title has scrolled away (TFT only)
+  new IntersectionObserver(([e]) => $("launchBar").classList.toggle("stuck", !e.isIntersecting && document.body.classList.contains("on-tft")))
+    .observe($("topCard"));
+  [["today", "list", "TFT", "TFT"], ["master", "master", "Master list", "Master"], ["rewards", "gift", "Rewards", "Rewards"], ["ask", "ask", "Ask Mike", "Ask"], ["shira", "shira", "For Shira", "Shira"]].forEach(([n, ic, text, short]) => {
+    $("tab" + cap(n)).dataset.short = short;
+    const b = fill($("tab" + cap(n)), ic, text); b.onclick = () => setTab(n);
+  });
+  const badge = el("span", "", "badge"); badge.id = "rewardsCount"; badge.hidden = true; $("tabRewards").append(badge);
+  const qBadge = el("span", "", "badge"); qBadge.id = "askCount"; qBadge.hidden = true; $("tabAsk").append(qBadge); // open questions for Mike
+  fill($("printBtn"), "print", "Print");
+  const ri = el("input"), rb = el("button", "Add");
+  ri.placeholder = "Add a reward idea…"; ri.maxLength = 120; ri.setAttribute("autocapitalize", "sentences");
+  ri.addEventListener("keydown", e => { if (e.key === "Enter") addReward(ri); });
+  rb.onclick = () => addReward(ri); $("rewardAdd").append(ri, rb);
+  $("shiraInput").maxLength = INPUT_MAX; $("shiraInput").setAttribute("autocapitalize", "sentences");
+  $("shiraInput").addEventListener("keydown", e => { if (e.key === "Enter") addShira($("shiraInput")); });
+  $("shiraAddBtn").onclick = () => addShira($("shiraInput"));
+  const qi = el("input"), qb = el("button", "Add");
+  qi.placeholder = "What do we need to ask Mike?"; qi.maxLength = INPUT_MAX; qi.setAttribute("autocapitalize", "sentences");
+  qi.addEventListener("keydown", e => { if (e.key === "Enter") addQuestion(qi); });
+  qb.onclick = () => addQuestion(qi); $("askAdd").append(qi, qb);
+  $("printBtn").onclick = () => modal("What should the printout include?", [["TFT", "", () => downloadPrintout("today")], ["Master list", "", () => downloadPrintout("master")], ["Both", "", () => downloadPrintout("both")], ["Ask Mike", "", () => downloadPrintout("ask")], ["For Shira", "", () => downloadPrintout("shira")], ["Cancel", "link"]]);
+  render();
+  const db = await claude.use("db");
+  if (!db) { $("status").textContent = "Sign in to load and share tasks."; return; }
+  tasksRef = db.collection("tasks");
+  const timer = setTimeout(() => { $("status").textContent = "Still loading…"; }, 10000);
+  tasksRef.onSnapshot(snap => {
+    clearTimeout(timer); $("status").textContent = "";
+    tasks = docsOf(snap);
+    const lvl = computeStats(tasks).level;
+    if (lastLevel === null) purgeExpired(); // once, on first load
+    else if (lvl > lastLevel) celebrateLevelUp(lvl);
+    lastLevel = lvl;
+    render();
+  }, e => { clearTimeout(timer); showError(e); });
+  rewardsRef = db.collection("rewards"); winsRef = db.collection("wins");
+  rewardsRef.onSnapshot(snap => { rewards = docsOf(snap); render(); }, showError);
+  winsRef.onSnapshot(snap => { wins = docsOf(snap); render(); }, showError);
+  sRef = db.collection("shira");
+  let firstS = true;
+  sRef.onSnapshot(snap => {
+    shira = docsOf(snap);
+    if (firstS) { firstS = false; shira.filter(x => x.trashedAt && Date.now() - x.trashedAt > KEEP_DAYS * DAY).forEach(x => sRef.doc(x.id).delete().catch(() => {})); }
+    render();
+  }, showError);
+  tipsRef = db.collection("tips");
+  tipsRef.onSnapshot(snap => { tips = docsOf(snap); showTip(); }, showError);
+  $("tipBtn").onclick = tipsPanel;
+  qRef = db.collection("questions");
+  let firstQ = true;
+  qRef.onSnapshot(snap => {
+    questions = docsOf(snap);
+    if (firstQ) { firstQ = false; questions.filter(q => q.trashedAt && Date.now() - q.trashedAt > KEEP_DAYS * DAY).forEach(q => qRef.doc(q.id).delete().catch(() => {})); }
+    render();
+  }, showError);
+  db.collection("settings").onSnapshot(snap => setTestMode(docsOf(snap).some(d => d.id === "env" && d.test)), () => {});
+}
+// ---- Test mode: only a test copy turns this on, so the real app never shows it ----
+function setTestMode(on) {
+  const bar = $("testBar");
+  bar.hidden = !on;
+  if (!on || bar.childElementCount) return;
+  const acts = el("div", "", "acts"), b = (label, fn) => { const x = el("button", label, "ghost"); x.onclick = fn; acts.append(x); };
+  b("▶ Play level-up", () => celebrateLevelUp(computeStats(tasks).level));
+  b("+ 5 sample tasks", () => { for (let i = 1; i <= 5; i++) tasksRef.add({ title: "Sample task " + i, done: false, createdAt: Date.now() + i, cat: i % 2 ? "calls" : "focus" }).catch(showError); });
+  b("Reset test data", () => modal("Delete all tasks and won rewards in this test copy? Reward ideas stay.", [["Reset", "", () => {
+    tasks.forEach(t => tasksRef.doc(t.id).delete().catch(showError));
+    wins.forEach(w => winsRef.doc(w.id).delete().catch(showError));
+  }], ["Cancel", "link"]]));
+  bar.append(el("h2", "🧪 Test copy"), el("div", "This is a separate copy with its own tasks, XP and rewards. Nothing here touches the real app.", "muted"), acts);
+}
+// Tap an astronaut in the background (outside the cards) and it reacts; the pointer turns to a hand over one.
+const crewTarget = e => !e.target.closest("button, a, input, textarea, select, label, .card, .row-wrap, .modal, .tipbubble, .pickbar, .toast, .reminders") && !picking;
+document.addEventListener("click", e => { if (crewTarget(e)) crewBg.poke(e.clientX, e.clientY); });
+document.addEventListener("mousemove", e => document.body.classList.toggle("over-crew", crewTarget(e) && !!crewBg.hit(e.clientX, e.clientY)));
+// Clicking anywhere outside an open text box (follow-up, question, note, edit) closes it.
+// An edited task title is saved on the way out, so nothing typed is lost.
+const openBoxes = () => [followUpFor, askFor, editFor, noteFor, sNoteFor, itemEdit].map(x => x || "").join("|");
+let boxesAtDown = "";
+document.addEventListener("pointerdown", () => { boxesAtDown = openBoxes(); }, true);
+document.addEventListener("click", e => {
+  const now = openBoxes();
+  if (!now.replace(/\|/g, "") || now !== boxesAtDown) return; // nothing open, or this click opened/switched a box
+  if (e.target.closest(".row-wrap .add, .row-wrap .editbox, .modal, .toast")) return;
+  const ed = document.querySelector(".editbox input"), t = editFor && tasks.find(x => x.id === editFor);
+  if (ed && t) { const v = ed.value.trim().replace(/\s+/g, " "); if (v && v !== t.title) update(t, { title: v }); }
+  if (itemEditSave) itemEditSave(); // an edited question or For Shira item is saved on the way out
+  followUpFor = askFor = editFor = noteFor = sNoteFor = itemEdit = null;
+  render();
+});
+init();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitles);
+</script>
+<script>
+// Installable app: offline support and "Add to Home Screen".
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+</script>
+</body>
+</html>

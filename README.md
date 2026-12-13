@@ -33,6 +33,10 @@ Changes are made with **Claude Code** (claude.ai/code) connected to this reposit
 
 **Never upload `data-export.json` or other files with real tasks**: this repository is public. `.gitignore` keeps them out.
 
+## Backups
+
+At the bottom of the app, **💾 Download a backup** saves everything (tasks, questions, For Shira, rewards, tips) to a file on your computer. Keep it somewhere safe. To restore it, use the import page below with that file.
+
 ## Moving data in again
 
 1. Get a fresh `data-export.json` (ask Claude in the chat where the claude.ai version lives).

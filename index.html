@@ -21,6 +21,7 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 :root[data-theme="dark"]{--bg:#10151c;--card:#19202a;--text:#eceef2;--title:#fff;--muted:#a3adba;--line:#263040;--border:#34404f;--accent:#3d94e6;--ok:#ff8a3d;--on-ok:#1f0d00;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
+[hidden]{display:none!important} /* hidden always wins over a display rule (the empty Ask-Mike notice showed as a blue box) */
 /* Type scale: 15px body and titles, 13px secondary, 12px labels only */
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 main{max-width:max(560px,min(760px,100vw - 320px));margin:0 auto;padding:16px} /* wider on computers, still leaving side room for the crew */
@@ -127,7 +128,7 @@ a.inlink{display:inline-block;margin:0 2px;padding:0 7px;border-radius:10px;bord
 .full a.inlink{white-space:normal;text-overflow:clip} /* expanded: show the whole label */
 a.inlink:hover{background:color-mix(in srgb,var(--accent) 16%,var(--card))}
 /* Tips: a bubble pointing at one button or spot, written by a teammate; "Got it" hides it for that person */
-.tipfoot{text-align:center;margin:0 0 12px}
+.tipfoot,.backupfoot{text-align:center;margin:0 0 12px}
 .tipbubble{position:absolute;z-index:60;max-width:280px;padding:12px 12px 10px;border-radius:12px;background:#1c7ed6;color:#fff;font-size:14px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 .tipbubble::before{content:"";position:absolute;left:var(--ax,24px);width:12px;height:12px;background:#1c7ed6;transform:rotate(45deg)}
 .tipbubble.below::before{top:-6px}
@@ -310,6 +311,7 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
     <details class="card"><summary id="askTrashSum">Trash</summary><div id="askTrash"></div></details>
   </div>
   <details class="card"><summary id="trashSum">Trash</summary><div id="trash"></div></details>
+  <div class="backupfoot"><button class="link" id="backupBtn">💾 Download a backup</button></div>
   <div class="muted" id="status"></div>
 </main>
 <script src="firebase-config.js"></script>
@@ -396,7 +398,7 @@ function completion(t, now) {
 function bannerText(s) {
   const c = s.combo ? "Combo ×" + s.combo.step + " · finish another by " + fmtTime(s.combo.until) + ". " : "";
   if (s.today === 0) return c + (s.best ? "Record to beat: " + s.best + " in a day. Let’s go." : "");
-  if (s.today === s.best) return c + "New record day: " + s.today + " tasks!";
+  if (s.today === s.best) return c + "New record day: " + s.today + (s.today === 1 ? " task!" : " tasks!");
   return c + (s.best - s.today) + " more to tie your record of " + s.best + ".";
 }
 
@@ -1232,6 +1234,17 @@ function loadPdfLib() {
     document.head.append(sc);
   });
 }
+// Backup: everything in one file, in the format import.html reads ({ exportedAt, collections: { name: { id: fields } } }).
+async function downloadBackup() {
+  if (lastLevel === null) { $("status").textContent = "Still loading. Try the backup again in a moment."; return; }
+  const dl = await claude.use("downloads");
+  if (!dl) { $("status").textContent = "Saving files isn’t available here."; return; }
+  const byId = list => Object.fromEntries(list.map(({ id, ...d }) => [id, d]));
+  const collections = { tasks: byId(tasks), questions: byId(questions), shira: byId(shira), rewards: byId(rewards), wins: byId(wins), tips: byId(tips) };
+  const file = JSON.stringify({ exportedAt: new Date().toISOString(), collections }, null, 1);
+  try { await dl.save({ filename: "task-quest-backup-" + new Date().toISOString().slice(0, 10) + ".json", data: new Blob([file], { type: "application/json" }) }); }
+  catch (e) { if (!e || e.code !== "declined") showError(e); }
+}
 async function downloadPrintout(v) {
   const dl = await claude.use("downloads");
   if (!dl) { $("status").textContent = "Saving files isn’t available here."; return; }
@@ -1848,6 +1861,7 @@ async function init() {
   qi.placeholder = "What do we need to ask Mike?"; qi.maxLength = INPUT_MAX; qi.setAttribute("autocapitalize", "sentences");
   qi.addEventListener("keydown", e => { if (e.key === "Enter") addQuestion(qi); });
   qb.onclick = () => addQuestion(qi); $("askAdd").append(qi, qb);
+  $("backupBtn").onclick = downloadBackup;
   $("printBtn").onclick = () => modal("What should the printout include?", [["TFT", "", () => downloadPrintout("today")], ["Master list", "", () => downloadPrintout("master")], ["Both", "", () => downloadPrintout("both")], ["Ask Mike", "", () => downloadPrintout("ask")], ["For Shira", "", () => downloadPrintout("shira")], ["Cancel", "link"]]);
   render();
   const db = await claude.use("db");

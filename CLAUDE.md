@@ -84,6 +84,7 @@ You have no direct access to the live data. For a data fix, either tell Shira ex
 - **Background crew:** working on floating rocks beside the list on wide screens; peeking from the screen edges on phones. Tapping one makes it react (on phones it steps out in front of the cards). Redraws ~12×/second to save battery.
 - **Printout (PDF):** TFT / Master list / Both / Ask Mike / For Shira, with low-ink outline astronauts. Header reads "Task Quest · Tue, Dec 8, 2026" (date right beside the title). A follow-up whose original task isn't printed with it names that task: "Draft LTD document (follow-up to: Open LTD company, done)".
 - **General:** clicking outside an open inline box closes it (saving title edits); Escape closes pop-ups; keyboard focus rings; dark mode; reduced-motion respected; cursor goes to the add box on computers (not phones).
+- **Backup:** "💾 Download a backup" at the bottom saves all collections as `task-quest-backup-DATE.json` in the format `import.html` reads, so a backup can be restored there.
 
 ## Style
 

@@ -160,12 +160,11 @@ button.qcorner.has{opacity:1;padding:0 7px;border-radius:11px;font-size:12px;fon
 .qnote .grow{min-width:0;cursor:auto}
 .qnote .when{flex:none;color:var(--muted);font-size:12px}
 .qnote button{height:22px;padding:0 4px}
-/* Phones: four tabs fit on one row without scrolling */
-@media (max-width:440px){.tabs{gap:4px}.tab{padding:0 6px;gap:3px;font-size:12.5px}.tab svg{width:15px;height:15px}}
-@media (max-width:400px){.tab svg{display:none}.tab{padding:0 8px}}
-/* Phones: short tab names so all five fit (TFT, Master, Rewards, Ask, Shira) */
-@media (max-width:480px){.tab[data-short] span:not(.badge){display:none}.tab[data-short]::before{content:attr(data-short)}}
-@media (max-width:340px){.tab{padding:0 5px;font-size:12px}}
+/* Phones (and phones sideways): short names (TFT, Master, Rewards, Ask, Shira), no icons, and the five tabs share the row so none is cut off */
+@media (max-width:960px){.tab svg{display:none}} /* tablets and narrow windows: icons off so full names and counts fit */
+@media (max-width:640px){.tabs{gap:4px}.tabs .tab{flex:1 1 auto;min-width:0;padding:0 4px;gap:3px;font-size:13px}
+  .tab[data-short] span:not(.badge){display:none}.tab[data-short]::before{content:attr(data-short)}}
+@media (max-width:340px){.tabs{gap:3px}.tabs .tab{padding:0 2px;font-size:12px}}
 /* Small phones: slimmer task buttons so the row always fits inside its card */
 @media (max-width:380px){.row-wrap .acts{gap:4px}.row-wrap .acts button{padding:0 7px}}
 @media (max-width:340px){.row-wrap .acts button{padding:0 5px;font-size:12px;gap:3px}}

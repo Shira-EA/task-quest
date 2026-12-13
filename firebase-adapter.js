@@ -5,6 +5,7 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc,
   onSnapshot, addDoc, getDoc, setDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
 const app = initializeApp(window.FIREBASE_CONFIG);
 const auth = getAuth(app);
@@ -37,6 +38,27 @@ const downloads = {
   }
 };
 
+// Reminders on this phone or computer (Firebase Cloud Messaging; see functions/index.js for the sending side).
+// enable() asks permission if needed and records this device under the signed-in email in `devices`.
+let me = "";
+const push = {
+  async supported() { return !!self.FIREBASE_VAPID_KEY && "Notification" in window && "serviceWorker" in navigator && await isSupported().catch(() => false); },
+  state: () => "Notification" in window ? Notification.permission : "unsupported",
+  async enable() {
+    if (await Notification.requestPermission() !== "granted") return false;
+    const token = await getToken(getMessaging(app), { vapidKey: self.FIREBASE_VAPID_KEY, serviceWorkerRegistration: await navigator.serviceWorker.ready });
+    if (!token) return false;
+    const key = "tq.push", last = JSON.parse(localStorage.getItem(key) || "{}");
+    if (last.token !== token || last.email !== me || Date.now() - (last.at || 0) > 7 * 864e5) { // write only when it changed, or weekly
+      await setDoc(doc(fs, "devices", token), { email: me, updatedAt: Date.now() });
+      localStorage.setItem(key, JSON.stringify({ token, email: me, at: Date.now() }));
+    }
+    return true;
+  },
+  // While the app is open, a reminder arrives here instead of as a system notification.
+  onForeground(cb) { push.supported().then(ok => ok && onMessage(getMessaging(app), p => cb(p.notification || {}))); }
+};
+
 // Sign-in screen: shown until someone on the allowlist signs in with Google.
 const gate = document.createElement("div");
 gate.id = "gate";
@@ -65,5 +87,6 @@ onAuthStateChanged(auth, async user => {
     if (e && e.code === "permission-denied") { gate.hidden = false; out.hidden = false; msg(user.email + " doesn’t have access to Task Quest. Ask Shira to add it."); return; }
   }
   gate.hidden = true;
-  if (!ready) { ready = true; window.__resolveFb({ db, downloads }); }
+  me = user.email.toLowerCase();
+  if (!ready) { ready = true; window.__resolveFb({ db, downloads, push, me }); }
 });

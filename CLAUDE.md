@@ -34,8 +34,9 @@ On every release, **bump `CACHE` in `sw.js`** (e.g. `taskquest-v2` → `taskques
 | File | What it is |
 |---|---|
 | `index.html` | The whole app: HTML, CSS, JS, pixel art, PDF printout. One file, vanilla JS, no build step. |
-| `firebase-adapter.js` | ES module. Signs in with Google (sign-in screen = `#gate`), checks access, then provides `db` and `downloads` to the app. |
+| `firebase-adapter.js` | ES module. Signs in with Google (sign-in screen = `#gate`), checks access, then provides `db`, `downloads`, `push` (reminder notifications) and `me` (signed-in email) to the app. |
 | `firebase-config.js` | Firebase web config. **The API key in it is public by design** (it only identifies the project; data is protected by Firestore rules). GitHub's secret-scanning alert on it was closed as a false positive. Don't move it to secrets or rotate it. |
+| `functions/` | Cloud Functions (Blaze) that send reminders: `onReminder` (sends "now" ones at once) and `dueReminders` (every minute, sends scheduled ones that are due). Region europe-west1. Deploy with `firebase deploy --only functions` (project in `.firebaserc`). |
 | `firestore.rules` | Access rules: only the three emails above can read or write anything. |
 | `sw.js`, `manifest.webmanifest`, `*.png` | Installable app + offline. Icons live at the **repo root** (not in an `icons/` folder: Shira's browser upload couldn't make folders). |
 | `import.html` | Data import page: reads a `data-export.json` from the user's computer, shows what will be added, updated, and what's only in the app, then writes (optionally removing the app-only items). Keep it. |
@@ -63,7 +64,11 @@ Keep new features on this same small API, so the app stays portable.
 - `rewards`: `text`, `createdAt` (reward ideas).
 - `wins`: id `level-N`; `level`, `text`, `wonAt`, `claimedAt`.
 - `tips`: `text`, `label`, `target: { taskId?, btn?, sel? }`, `createdAt`, `seenAt`.
+- `reminders`: `text`, `to` (email), `by` (email), `at` (ms; null = send now), `createdAt`, `sentAt` (null until sent; set in a transaction so nothing sends twice), `delivered` (phones reached). Sent ones are cleaned up after `KEEP_DAYS`.
+- `devices`: id = push token; `email`, `updatedAt`. One per phone/computer that allowed notifications.
 - **XP, levels, streaks, combos and ranks are derived from `tasks`.** Nothing else stores them. Keep it that way.
+
+**Backups:** the project is on the Blaze plan, and Firestore makes a daily backup kept 14 weeks (set up 2026-12-13 with `firebase firestore:backups:schedules:create --recurrence DAILY --retention 14w`). See them with `firebase firestore:backups:list --project task-quest-test`; a restore goes into a new database (`firebase firestore:databases:restore`). Ask Shira before any restore. The in-app "💾 Download a backup" is a second, manual copy.
 
 You have no direct access to the live data. For a data fix, either tell Shira exactly what to do in the app, or write a small one-off page like `import.html` that she opens and signs in to.
 
@@ -84,6 +89,7 @@ You have no direct access to the live data. For a data fix, either tell Shira ex
 - **Background crew:** working on floating rocks beside the list on wide screens; peeking from the screen edges on phones. Tapping one makes it react (on phones it steps out in front of the cards). Redraws ~12×/second to save battery.
 - **Printout (PDF):** TFT / Master list / Both / Ask Mike / For Shira, with low-ink outline astronauts. Header reads "Task Quest · Tue, Dec 8, 2026" (date right beside the title). A follow-up whose original task isn't printed with it names that task: "Draft LTD document (follow-up to: Open LTD company, done)".
 - **General:** clicking outside an open inline box closes it (saving title edits); Escape closes pop-ups; keyboard focus rings; dark mode; reduced-motion respected; cursor goes to the add box on computers (not phones).
+- **Reminders:** "⏰ Remind" in the header (Shira and Dina only, hidden for Mike): message + date/time, Schedule / Send now, Coming up (Cancel), Sent this week, "Send a test to my own phone". Mike gets a one-time "🔔 Turn on" notice (on an iPhone browser: Add to Home Screen steps; iPhone push needs iOS 16.4+ and the Home Screen app). Push needs `FIREBASE_VAPID_KEY` in `firebase-config.js`; empty = off. No polling on phones.
 - **Backup:** "💾 Download a backup" at the bottom saves all collections as `task-quest-backup-DATE.json` in the format `import.html` reads, so a backup can be restored there.
 
 ## Style
@@ -101,7 +107,7 @@ You have no direct access to the live data. For a data fix, either tell Shira ex
 
 ## Ideas Shira has discussed (not built yet)
 
-- **Push notifications** when the app is closed (reminders, new tips, "🔔 Remind Mike" button for Shira/Dina). Needs Firebase Cloud Functions → Blaze plan (card on file, usually still free at this size). Ask Shira before setting up billing.
+- **Reminders, more:** repeating reminders; a link to Mike's "Intuit" (unclear: QuickBooks or his calendar; ask Shira).
 - **Undo after Done** (a quick undo toast).
 - **Google Calendar:** meetings into tasks, tasks onto the calendar (built in a separate template; would need Google sign-in scopes here).
 - **Google Play listing** later (wrap with a TWA or Capacitor).

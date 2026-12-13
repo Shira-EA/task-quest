@@ -144,6 +144,9 @@ body.picking main button:not(.tab):hover,body.picking main .row-wrap:hover,body.
 .tiplist .row{align-items:flex-start;padding:8px 0}
 .tiplist .muted{font-size:12px}
 .tipcompose textarea{width:100%;min-height:80px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:16px;resize:vertical}
+.tipcompose{display:grid;gap:8px}.tipcompose input{width:100%}.tipcompose .err{color:#c92a2a;font-size:13px}
+.headacts{display:flex;gap:6px;flex:none}
+.tiplist .label{margin:12px 0 2px}
 /* A row found by the duplicate check flashes briefly */
 .flashrow{animation:flashrow 1.6s ease-out}
 @keyframes flashrow{0%,40%{box-shadow:0 0 0 3px var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--bg))}100%{box-shadow:none}}
@@ -266,7 +269,7 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
 <main>
   <div class="card testbar" id="testBar" hidden></div>
   <div class="card topcard" id="topCard">
-    <div class="head"><h1>Task Quest</h1><button class="ghost" id="printBtn"></button></div>
+    <div class="head"><h1>Task Quest</h1><div class="headacts"><button class="ghost" id="remindBtn" hidden>⏰ Remind</button><button class="ghost" id="printBtn"></button></div></div>
   </div>
   <div class="launch" id="launchBar"><div class="fuel"><div id="xpbar" style="width:0"></div><span id="fuelLabel"></span></div><div class="pad" id="pad" aria-hidden="true"></div></div>
   <div class="tabs">
@@ -277,6 +280,7 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
     <button class="tab" id="tabShira"></button>
   </div>
   <div id="todayView">
+    <div id="pushNotice" class="asknotice" hidden></div>
     <div id="askNotice" class="asknotice" hidden></div>
     <div id="banner" class="banner" hidden></div>
     <div class="card addcard" id="todayAdd"></div>
@@ -1604,8 +1608,89 @@ function tipsPanel() {
   m.querySelector("p").after(list);
 }
 
+// ---- Reminders for Mike (⏰ Remind, for Shira and Dina): they pop up on his phone at the chosen time, even with the
+// app closed. functions/index.js sends them; `devices` holds each phone that allowed notifications. ----
+const NAMES = { va: "Shira", dina: "Dina", mike: "Mike" }; // by the part of the email before the @
+let me = "", MIKE = "", push = null, remRef = null, reminders = [], devices = [];
+const nameOf = email => { const id = (email || "someone").split("@")[0]; return NAMES[id] || id; };
+const localInput = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 6e4).toISOString().slice(0, 16); // for <input type=datetime-local>
+const fmtWhen = ms => new Date(ms).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+function addReminder(text, to, at) {
+  remRef.add({ text, to, by: me, at, createdAt: Date.now(), sentAt: null })
+    .then(() => toast(at ? "⏰ Reminder set for " + fmtWhen(at) : "⏰ Sent to " + (to === me ? "your" : nameOf(to) + "’s") + " phone", []))
+    .catch(showError);
+}
+function remindPanel() {
+  const m = modal("Remind Mike: it pops up on his phone at the time you pick, even when the app is closed.", [["⏰ Schedule", "ok"], ["Send now", ""], ["Close", "link"]]);
+  const box = el("div", "", "tipcompose"), ta = el("textarea"), when = el("input"), err = el("div", "", "err"), test = el("button", "Send a test to my own phone", "link");
+  ta.placeholder = "e.g. Call the bank before 3"; ta.maxLength = 240; ta.setAttribute("autocapitalize", "sentences");
+  when.type = "datetime-local"; when.setAttribute("aria-label", "When");
+  when.value = localInput(Math.ceil((Date.now() + 36e5) / 3e5) * 3e5); // an hour from now, on the next 5 minutes
+  const ready = devices.some(d => d.email === MIKE);
+  const phone = el("div", !self.FIREBASE_VAPID_KEY ? "⚠ Reminders can’t pop up yet: the last setup step isn’t done."
+    : ready ? "✓ Mike’s phone is set up for reminders." : "⚠ Mike hasn’t turned reminders on yet. He’ll see a “Turn on” button when he opens the app.", "muted");
+  test.onclick = async () => {
+    if (!push || !(await push.supported())) { err.textContent = "This phone or browser can’t show reminders. On iPhone, open Task Quest from the Home Screen."; return; }
+    if (!(await push.enable().catch(() => false))) { err.textContent = "Notifications are blocked here. Allow them for Task Quest in this phone’s or browser’s settings."; return; }
+    m.remove(); addReminder("Test reminder from Task Quest", me, null);
+  };
+  box.append(ta, when, err, phone);
+  m.querySelector("p").after(box, reminderList(), test);
+  const [sched, now] = m.querySelectorAll(".acts button");
+  const send = at => {
+    const text = ta.value.trim();
+    if (!text) { err.textContent = "Write the reminder first."; ta.focus(); return; }
+    if (at !== null && !(at > Date.now())) { err.textContent = "Pick a time in the future."; when.focus(); return; }
+    m.remove(); addReminder(text, MIKE, at);
+  };
+  sched.onclick = () => send(new Date(when.value).getTime());
+  now.onclick = () => send(null);
+  setTimeout(() => ta.focus());
+}
+function reminderList() {
+  const list = el("div", "", "tiplist");
+  const up = reminders.filter(r => !r.sentAt).sort((a, b) => (a.at || 0) - (b.at || 0));
+  const sent = reminders.filter(r => r.sentAt && Date.now() - r.sentAt < 7 * DAY).sort((a, b) => b.sentAt - a.sentAt);
+  const row = (r, status, btn) => { const w = el("div", "", "row"), left = el("div", "", "grow"); left.append(el("div", r.text), el("div", status + " · from " + nameOf(r.by), "muted")); w.append(left); if (btn) w.append(btn); list.append(w); };
+  if (up.length) list.append(el("div", "Coming up", "label"));
+  up.forEach(r => { const c = el("button", "Cancel", "link"); c.onclick = () => { remRef.doc(r.id).delete().catch(showError); c.closest(".row").remove(); }; row(r, r.at ? fmtWhen(r.at) : "sending…", c); });
+  if (sent.length) list.append(el("div", "Sent this week", "label"));
+  sent.forEach(r => row(r, "Sent " + fmtWhen(r.sentAt) + " · " + (r.delivered === undefined ? "sending…"
+    : r.delivered ? "reached " + (r.to === me ? "your" : nameOf(r.to) + "’s") + " phone" : "didn’t reach a phone (reminders not turned on)")));
+  return list;
+}
+// Mike: a one-time "Turn on" notice (or, on an iPhone browser, how to add the app to the Home Screen first).
+// Anyone who already allowed notifications: keep this phone on file quietly (written weekly at most).
+async function setupPush() {
+  if (!push) return;
+  push.onForeground(n => modal((n.title || "⏰ Reminder") + "\n" + (n.body || ""), [["OK", "ok"]]));
+  if (!(await push.supported())) { if (me === MIKE && self.FIREBASE_VAPID_KEY && /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone) pushNotice("ios"); return; }
+  if (push.state() === "granted") push.enable().catch(() => {});
+  else if (me === MIKE && push.state() === "default") pushNotice("ask");
+}
+function pushNotice(kind) {
+  const LATER = "tq.pushLater";
+  try { if (Date.now() - (+localStorage.getItem(LATER) || 0) < 3 * DAY) return; } catch {}
+  const n = $("pushNotice"), txt = el("div", "", "grow"), later = el("button", "Not now", "link");
+  later.onclick = () => { try { localStorage.setItem(LATER, Date.now()); } catch {} n.hidden = true; };
+  if (kind === "ios") {
+    txt.append(el("div", "🔔 Get reminders on this iPhone"), el("div", "Tap Share, then “Add to Home Screen”, and open Task Quest from there.", "muted"));
+    n.replaceChildren(txt, later);
+  } else {
+    const on = el("button", "Turn on", "ok");
+    on.onclick = async () => {
+      n.hidden = true;
+      if (await push.enable().catch(() => false)) toast("🔔 Reminders are on for this phone.", []);
+      else modal("Reminders are blocked for Task Quest. Allow notifications for it in this phone’s settings, then open the app again.", [["OK", "ok"]]);
+    };
+    txt.append(el("div", "🔔 Get reminders from Shira and Dina"), el("div", "They pop up on this phone, even when the app is closed.", "muted"));
+    n.replaceChildren(txt, on, later);
+  }
+  n.hidden = false;
+}
+
 // ---- Rendering ----
-const TABS = ["today", "master", "rewards", "ask", "shira"];
+const TABS =["today", "master", "rewards", "ask", "shira"];
 // Questions count as "seen" once Ask Mike has been opened on this device; newer ones raise the TFT notice.
 const ASK_SEEN = "tq.askSeen";
 const askSeenAt = () => { try { return +localStorage.getItem(ASK_SEEN) || 0; } catch { return 0; } };
@@ -1898,6 +1983,18 @@ async function init() {
     render();
   }, showError);
   db.collection("settings").onSnapshot(snap => setTestMode(docsOf(snap).some(d => d.id === "env" && d.test)), () => {});
+  me = (await claude.use("me")) || ""; MIKE = "mike@" + me.split("@")[1]; push = await claude.use("push");
+  if (me && me !== MIKE) { // Shira and Dina: the ⏰ Remind button and its lists (Mike's phone doesn't need to listen)
+    $("remindBtn").hidden = false; $("remindBtn").onclick = remindPanel;
+    remRef = db.collection("reminders");
+    let firstR = true;
+    remRef.onSnapshot(snap => {
+      reminders = docsOf(snap);
+      if (firstR) { firstR = false; reminders.filter(r => r.sentAt && Date.now() - r.sentAt > KEEP_DAYS * DAY).forEach(r => remRef.doc(r.id).delete().catch(() => {})); }
+    }, showError);
+    db.collection("devices").onSnapshot(snap => { devices = docsOf(snap); }, () => {});
+  }
+  setupPush();
 }
 // ---- Test mode: only a test copy turns this on, so the real app never shows it ----
 function setTestMode(on) {

@@ -1,0 +1,5 @@
+data-export.json
+*.export.json
+.DS_Store
+node_modules/
+*.log

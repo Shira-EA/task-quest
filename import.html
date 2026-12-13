@@ -5,43 +5,82 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Task Quest: import data</title>
 <style>
-body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1a1d23;background:#eef4fb}
-button{height:44px;padding:0 18px;border:0;border-radius:10px;background:#1c7ed6;color:#fff;font:inherit;font-weight:600}
-pre{white-space:pre-wrap;background:#fff;border:1px solid #dde6f0;border-radius:10px;padding:12px}
+body{font:16px/1.5 system-ui,sans-serif;max-width:620px;margin:40px auto;padding:0 16px;color:#1a1d23;background:#eef4fb}
+h1{margin:0 0 8px}
+button{height:44px;padding:0 18px;border:0;border-radius:10px;background:#1c7ed6;color:#fff;font:inherit;font-weight:600;margin:4px 8px 4px 0}
+button.alt{background:#fff;color:#1c7ed6;border:1px solid #1c7ed6}
+button:disabled{opacity:.45}
+.box{background:#fff;border:1px solid #dde6f0;border-radius:12px;padding:12px 14px;margin:12px 0}
+table{border-collapse:collapse;width:100%}td,th{padding:4px 6px;text-align:left;border-bottom:1px solid #eef1f5}td.n{text-align:right}
+.warn{color:#c2410c;font-weight:600}
+ul{margin:6px 0 0;padding-left:20px}
+pre{white-space:pre-wrap;margin:0}
 </style>
 </head>
 <body>
 <h1>Import Task Quest data</h1>
-<p>One-time move of the existing data (tasks, questions, For Shira, rewards, tips) into this app. Sign in with an account on the allowlist, pick <b>data-export.json</b>, and press Import. Running it twice is safe: it writes the same items with the same ids.</p>
+<p>Moves data from a <b>data-export.json</b> file into this app. Sign in with an account on the allowlist, pick the file, then check what will change before anything is written. Running it again is safe.</p>
 <p><button id="signin">1. Sign in with Google</button></p>
 <p><input type="file" id="file" accept="application/json"></p>
-<p><button id="go" disabled>2. Import</button></p>
-<pre id="log">Waiting…</pre>
+<p><button id="check" disabled>2. Check what will change</button></p>
+<div id="plan"></div>
+<div class="box"><pre id="log">Waiting…</pre></div>
 <script src="firebase-config.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app = initializeApp(window.FIREBASE_CONFIG), auth = getAuth(app), fs = getFirestore(app);
-const log = t => { document.getElementById("log").textContent += "\n" + t; };
-let user = null;
-document.getElementById("signin").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => log("Sign-in failed: " + e.message));
-onAuthStateChanged(auth, u => { user = u; if (u) { log("Signed in as " + u.email); document.getElementById("go").disabled = false; } });
-document.getElementById("go").onclick = async () => {
-  const f = document.getElementById("file").files[0];
+const $ = id => document.getElementById(id);
+const log = t => { $("log").textContent += "\n" + t; };
+const label = d => (d && (d.title || d.text)) || "(no title)";
+let data = null, plan = null;
+
+$("signin").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => log("Sign-in failed: " + e.message));
+onAuthStateChanged(auth, u => { if (u) { log("Signed in as " + u.email); $("check").disabled = false; } });
+
+// Compare the file with what's in the app now, before writing anything.
+$("check").onclick = async () => {
+  const f = $("file").files[0];
   if (!f) return log("Pick data-export.json first.");
-  const data = JSON.parse(await f.text()), cols = data.collections || {};
+  try { data = JSON.parse(await f.text()); } catch { return log("That file isn't a Task Quest export."); }
+  const cols = data.collections || {};
+  plan = [];
   for (const [name, docs] of Object.entries(cols)) {
+    let snap;
+    try { snap = await getDocs(collection(fs, name)); } catch (e) { return log("Couldn't read " + name + ": " + e.message); }
+    const inApp = new Map(snap.docs.map(d => [d.id, d.data()]));
     const ids = Object.keys(docs);
-    for (let i = 0; i < ids.length; i += 400) { // Firestore batches hold up to 500 writes
+    plan.push({ name, docs, add: ids.filter(id => !inApp.has(id)).length, update: ids.filter(id => inApp.has(id)).length,
+      extra: [...inApp.keys()].filter(id => !(id in docs)).map(id => ({ id, label: label(inApp.get(id)) })) });
+  }
+  const extras = plan.reduce((n, p) => n + p.extra.length, 0);
+  let html = '<div class="box"><b>File from ' + (data.exportedAt || "unknown date") + '</b><table><tr><th>List</th><th class="n">New</th><th class="n">Updated</th><th class="n">Only in the app</th></tr>'
+    + plan.map(p => '<tr><td>' + p.name + '</td><td class="n">' + p.add + '</td><td class="n">' + p.update + '</td><td class="n">' + p.extra.length + '</td></tr>').join("") + '</table></div>';
+  if (extras) {
+    html += '<div class="box"><p class="warn">' + extras + ' item(s) are in the app but not in this file:</p><ul>'
+      + plan.flatMap(p => p.extra.slice(0, 40).map(x => '<li>' + p.name + ': ' + x.label.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])) + '</li>')).join("")
+      + '</ul><p>If the file is the newer copy (you kept working in the claude.ai version), remove them so the app matches it. If someone added them in the app, keep them.</p>'
+      + '<button id="goRemove">Import and remove those</button><button id="goKeep" class="alt">Import and keep those</button></div>';
+  } else html += '<p><button id="goKeep">3. Import</button></p>';
+  $("plan").innerHTML = html;
+  if ($("goRemove")) $("goRemove").onclick = () => run(true);
+  $("goKeep").onclick = () => run(false);
+};
+
+async function run(removeExtras) {
+  document.querySelectorAll("#plan button").forEach(b => b.disabled = true);
+  for (const p of plan) {
+    const writes = [...Object.entries(p.docs).map(([id, d]) => ["set", id, d]), ...(removeExtras ? p.extra.map(x => ["del", x.id]) : [])];
+    for (let i = 0; i < writes.length; i += 400) { // Firestore batches hold up to 500 writes
       const batch = writeBatch(fs);
-      ids.slice(i, i + 400).forEach(id => batch.set(doc(fs, name, id), docs[id]));
-      try { await batch.commit(); } catch (e) { return log("Stopped at " + name + ": " + e.message); }
+      writes.slice(i, i + 400).forEach(([op, id, d]) => op === "set" ? batch.set(doc(fs, p.name, id), d) : batch.delete(doc(fs, p.name, id)));
+      try { await batch.commit(); } catch (e) { return log("Stopped at " + p.name + ": " + e.message); }
     }
-    log("✓ " + name + ": " + ids.length);
+    log("✓ " + p.name + ": " + Object.keys(p.docs).length + (removeExtras && p.extra.length ? ", removed " + p.extra.length : ""));
   }
   log("Done. Open the app to check everything is there.");
-};
+}
 </script>
 </body>
 </html>

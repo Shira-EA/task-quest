@@ -1,0 +1,107 @@
+# Task Quest
+
+> There is also an older copy of Task Quest inside claude.ai (an artifact) that Shira sometimes keeps using and changing in a Claude chat. It has its **own separate data**: nothing syncs between it and this app. This repository is the phone/computer app. If Shira asks for a feature "like the claude.ai version", ask her to describe it or paste the relevant part.
+
+A gamified task app for **Mike** (the boss). **Shira** (`va@route38.co.il`), Mike's executive assistant, runs it: she adds and organizes his tasks and asks for changes. **Dina** (`dina@route38.co.il`) reminds Mike about tasks during the day and night. Mike is `mike@route38.co.il`. All three share one set of data: one task list, one XP bar, one set of rewards. It's all Mike's progress, whoever ticks a task.
+
+- **Live app:** https://shira-ea.github.io/task-quest/
+- **Repo:** `Shira-EA/task-quest` (public). GitHub Pages serves the `main` branch from the repo root.
+- **Data, sign-in:** Firebase project `task-quest-test` (Firestore + Google sign-in).
+
+## Working with Shira
+
+- Shira is **not a developer**. Write to her in plain language: what changed, what she'll see, what (if anything) she has to do. No jargon. **Never show her code** and never ask her to review or confirm code. Short numbered steps when she has to click something.
+- **When she says to do something, do it.** Ask only when you're genuinely unsure what she wants.
+- She often writes quickly with typos; read for intent. If her keyboard was on Hebrew by mistake, the text looks like Hebrew gibberish: map the keys back to English.
+- **Ask before** anything that changes what Mike sees in a big way, how notifications behave, or that deletes data. For small fixes and things she asked for directly, just do them.
+- She cares about the app staying **tidy** ("must not explode into a messy monster"). Prefer simple, focused changes. Suggest options with a recommendation when something is open-ended.
+- When she rejects a change ("no, remove it"), remove it **cleanly** (code and CSS, no leftovers) and say so.
+
+## How a change goes live
+
+Shira wants changes to go live without extra steps.
+
+1. Make the change, test it (see Testing), commit, and get it onto `main`: push to `main` directly, or open a pull request and merge it yourself.
+2. If you can't merge it yourself, give her the pull request link and tell her it's one click: **Merge pull request → Confirm merge**.
+3. GitHub Pages publishes `main` in 1–2 minutes. Everyone gets the new version the next time they open the app with a connection (sometimes after closing and reopening once).
+
+"Deploy", "go live", "implement", "push it" and "do it" all mean: put it on `main`.
+
+On every release, **bump `CACHE` in `sw.js`** (e.g. `taskquest-v2` → `taskquest-v3`) so phones drop old cached files. If you add a new file the app needs offline, add it to `SHELL` in `sw.js`.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html` | The whole app: HTML, CSS, JS, pixel art, PDF printout. One file, vanilla JS, no build step. |
+| `firebase-adapter.js` | ES module. Signs in with Google (sign-in screen = `#gate`), checks access, then provides `db` and `downloads` to the app. |
+| `firebase-config.js` | Firebase web config. **The API key in it is public by design** (it only identifies the project; data is protected by Firestore rules). GitHub's secret-scanning alert on it was closed as a false positive. Don't move it to secrets or rotate it. |
+| `firestore.rules` | Access rules: only the three emails above can read or write anything. |
+| `sw.js`, `manifest.webmanifest`, `*.png` | Installable app + offline. Icons live at the **repo root** (not in an `icons/` folder: Shira's browser upload couldn't make folders). |
+| `import.html` | Data import page: reads a `data-export.json` from the user's computer, shows what will be added, updated, and what's only in the app, then writes (optionally removing the app-only items). Keep it. |
+| `README.md` | Setup guide for humans. |
+
+**Never commit `data-export.json`** or any other file with real tasks: the repo is public. Keep `data-export.json` in `.gitignore`.
+
+## Architecture
+
+The app was first built as a claude.ai artifact, which gave it a small runtime API. That API is now provided by Firebase, so the app code barely changed:
+
+- `index.html` sets `window.claude = { use: name => ... }`, which waits for sign-in and then returns `fb.db` or `fb.downloads` from `firebase-adapter.js`.
+- `await claude.use("db")` → `db.collection(name)` → `{ onSnapshot(cb, err), add(data), doc(id) → { get(), set(data), update(patch), delete() } }`. Snapshots are `{ docs: [{ id, data() }] }`. Collection names may contain `/` (path segments).
+- `await claude.use("downloads")` → `{ save({ filename, data: Blob }) }`: a normal browser download (used by the PDF printout).
+- Firestore runs with persistent offline cache (`persistentLocalCache`), so the app works offline and syncs later.
+- jsPDF 2.5.1 and Inter are loaded from CDNs; `sw.js` caches them for offline use.
+
+Keep new features on this same small API, so the app stays portable.
+
+### Data (Firestore collections; keep names and fields)
+
+- `tasks`: `title`, `done`, `doneAt`, `createdAt`, `cat` (`"calls"` = Meetings & Calls, `"focus"` = Focus Work), `master` (true = Master list, else TFT), `morder` (Master order), `parentId` (follow-up of another task), `trashedAt`, `movedAt`, `keptAt`, `shiraAt` (handed to Shira: hidden from Mike's lists). Old fields `note` / `details` may exist on a few docs; ignore them.
+- `questions` (Ask Mike): `text`, `createdAt`, `notes: [{ text, at }]`, `taskId` (question about a task), `trashedAt`, `withTask`.
+- `shira` (For Shira): `text`, `createdAt`, `notes`, `doneAt`, `trashedAt`, `fromTaskId`.
+- `rewards`: `text`, `createdAt` (reward ideas).
+- `wins`: id `level-N`; `level`, `text`, `wonAt`, `claimedAt`.
+- `tips`: `text`, `label`, `target: { taskId?, btn?, sel? }`, `createdAt`, `seenAt`.
+- **XP, levels, streaks, combos and ranks are derived from `tasks`.** Nothing else stores them. Keep it that way.
+
+You have no direct access to the live data. For a data fix, either tell Shira exactly what to do in the app, or write a small one-off page like `import.html` that she opens and signs in to.
+
+### Access rules
+
+`firestore.rules` allows only `va@`, `dina@` and `mike@route38.co.il`. Editing the file in the repo does **not** change Firebase: Shira must paste it into **Firebase console → Databases & Storage → Firestore → Rules → Publish**. Give her the full rules text to paste. The sign-in domain `shira-ea.github.io` is already authorized in Firebase Authentication.
+
+## Features to preserve (don't break these)
+
+- **Tabs:** TFT (tasks for today), Master list, Rewards, Ask Mike, For Shira. On phones they show short names (TFT, Master, Rewards, Ask, Shira) and must fit on one row.
+- **Tasks:** two categories per list; follow-ups nested under a task; reorder by dragging the ⋮⋮ dots or tapping ▲ / ▼ beside them (one step within the section; greyed out at the ends; follow-ups move with their task); click a title to edit in place; "more ▾" on long tasks; trash with restore (kept `KEEP_DAYS` = 21 days); Completed list; 7-day prompt to send old TFT tasks to the Master list; age tags on Master tasks (red after 30 days).
+- **Corner icons on each task:** `→S` (send to Shira), `❓` (add an Ask Mike question about it, shows a count badge), 🗑️.
+- **Duplicate check** when adding a task or For Shira item (similar wording → "Go to it / Add anyway / Cancel").
+- **Links in any text** (tasks, questions, For Shira, notes) become short tappable labels ("📧 Gmail email", "📄 Google Doc"…). `email: subject words` / `email from: name` become Gmail search links.
+- **Ask Mike:** questions grouped by task, editable (click the text), notes, `→ Task`, own trash; a "new question" notice at the top of TFT and a red count on the Ask tab.
+- **For Shira:** one list, editable, notes, Done, ↩ To Mike; **💡 Tips for Mike** button lives only in this tab (pick a spot → write a tip → blue bubble points at it until someone taps "Got it").
+- **Gamification:** 10 XP per task, combos, streaks, record day; fuel gauge (sticky only on TFT) showing e.g. "Lv 4 · Astronaut · Fuel 36/50"; ranks Rookie → Cadet → Astronaut → Explorer → Pioneer → Commander with upgrading pixel ships; level-up = 3-2-1 blast-off where the background astronauts show "?" then "!" and leap for the rocket only after liftoff (grab / bonk / sail past), then confetti, then a promotion card on a new rank, then the light-blue pixel reward card. Astronauts stay gone until the reward card is answered. "Reward waiting" shows only on the Rewards tab.
+- **Background crew:** working on floating rocks beside the list on wide screens; peeking from the screen edges on phones. Tapping one makes it react (on phones it steps out in front of the cards). Redraws ~12×/second to save battery.
+- **Printout (PDF):** TFT / Master list / Both / Ask Mike / For Shira, with low-ink outline astronauts. Header reads "Task Quest · Tue, Dec 8, 2026" (date right beside the title). A follow-up whose original task isn't printed with it names that task: "Draft LTD document (follow-up to: Open LTD company, done)".
+- **General:** clicking outside an open inline box closes it (saving title edits); Escape closes pop-ups; keyboard focus rings; dark mode; reduced-motion respected; cursor goes to the add box on computers (not phones).
+
+## Style
+
+- Look and feel: light blue (`--bg #eef4fb`), blue accent `#1c7ed6`, orange action color (Done) `#e8590c`, Inter font, chunky pixel art for the space theme. Colors are CSS variables with dark-mode overrides; use them.
+- Pixel art uses the `pix()` helper with row strings and the `PAL` palette. Keep new art in that style; never draw known characters or brands.
+- Rank names stay neutral (no Star Wars or other trademarked names).
+- Respect `prefers-reduced-motion` for any new animation.
+
+## Testing before you open a PR
+
+- Check `index.html`'s inline scripts parse (e.g. extract them and run `node --check`).
+- Test in a browser at phone widths (320, 360, 390 px) and desktop. A handy way: serve the folder (`python3 -m http.server`) and swap `firebase-adapter.js` for a small in-memory stub that calls `window.__resolveFb({ db, downloads })` with the same API, so you can click through without signing in. Never commit the stub.
+- Look for: buttons spilling out of task cards on narrow phones, horizontal scrolling, console errors.
+
+## Ideas Shira has discussed (not built yet)
+
+- **Push notifications** when the app is closed (reminders, new tips, "🔔 Remind Mike" button for Shira/Dina). Needs Firebase Cloud Functions → Blaze plan (card on file, usually still free at this size). Ask Shira before setting up billing.
+- **Undo after Done** (a quick undo toast).
+- **Google Calendar:** meetings into tasks, tasks onto the calendar (built in a separate template; would need Google sign-in scopes here).
+- **Google Play listing** later (wrap with a TWA or Capacitor).
+- A separate **test copy** (second repo + second Firebase project) if Shira wants to try changes before they reach Mike.

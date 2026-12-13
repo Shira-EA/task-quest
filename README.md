@@ -1,61 +1,40 @@
-# Task Quest: phone app
+# Task Quest
 
-Task Quest as a real installable app: its own icon, full screen, works offline, no Claude account needed. Data lives in **Firebase** (free), the app is hosted on **GitHub Pages** (free). You, Mike and Dina sign in with Google and share the same live lists.
+Mike's tasks as a space mission: an installable web app with its own icon, works offline, no Claude account needed.
 
-## What's in this folder
+- **App:** https://shira-ea.github.io/task-quest/
+- **Data and sign-in:** Firebase project `task-quest-test` (Firestore + Google sign-in)
+- **Who can get in:** va@, dina@ and mike@route38.co.il (see `firestore.rules`)
+
+## Installing on a phone or computer
+
+Open the app link and sign in with Google, then:
+- **iPhone (Safari):** Share → **Add to Home Screen** → Add.
+- **Android (Chrome):** ⋮ → **Install app**.
+- **Computer (Chrome or Edge):** the install icon at the right end of the address bar.
+
+Everything syncs between devices and people within seconds, and keeps working offline.
+
+## Making changes
+
+Changes are made with **Claude Code** (claude.ai/code) connected to this repository. `CLAUDE.md` tells Claude everything about the app. Claude makes the change and opens a pull request; once it's merged into `main`, GitHub Pages publishes it in 1–2 minutes, and everyone gets it the next time they open the app.
+
+## Files
 
 | File | What it is |
 |---|---|
-| `index.html` | The app (the same Task Quest, unchanged features) |
-| `firebase-adapter.js` | Connects the app to Firebase, plus the Google sign-in screen |
-| `firebase-config.js` | **You paste your Firebase settings here** (step 2) |
-| `firestore.rules` | Who's allowed in: **add Mike's email here** (step 3) |
-| `manifest.webmanifest`, `sw.js`, `icons/` | What makes it installable and work offline |
-| `import.html` | One-time page to move your current data in (step 6) |
-| `data-export.json` | Your current data. **Private: never upload it to GitHub** (it's in `.gitignore`) |
+| `index.html` | The whole app |
+| `firebase-adapter.js` | Google sign-in screen and the connection to Firebase |
+| `firebase-config.js` | Firebase web settings (public by design; data is protected by the rules) |
+| `firestore.rules` | Who's allowed in. Changing the file here doesn't change Firebase: paste it into Firebase console → Firestore → Rules → Publish |
+| `manifest.webmanifest`, `sw.js`, `*.png` | Installable app, offline support, icons |
+| `import.html` | Moves data in from a `data-export.json` file, with a preview of what will change |
+| `CLAUDE.md` | Instructions for Claude Code |
 
-## Setup (about 20 minutes, once)
+**Never upload `data-export.json` or other files with real tasks**: this repository is public. `.gitignore` keeps them out.
 
-**1. Create the Firebase project**
-1. Go to console.firebase.google.com → **Add project** → name it `task-quest` (Google Analytics: off) → Create.
-2. **Build → Firestore Database → Create database** → production mode → pick a location near you (e.g. `europe-west`).
-3. **Build → Authentication → Get started → Google** → Enable → choose your support email → Save.
+## Moving data in again
 
-**2. Connect the app to Firebase**
-1. In the project's **Project settings** (gear icon) → **Your apps** → the **</>** (Web) button → nickname `Task Quest` → Register (no Hosting needed).
-2. Copy the `firebaseConfig` values into `firebase-config.js`, replacing each `PASTE-HERE`.
-
-**3. Lock it to your team**
-1. Open `firestore.rules`, the team emails are already filled in (va@, dina@, mike@route38.co.il).
-2. In Firebase: **Firestore Database → Rules** → paste the whole file → **Publish**.
-
-**4. Put it on GitHub Pages**
-1. On github.com → **New repository** → name `task-quest` → **Private** is fine for the code (Pages on private repos needs a paid GitHub plan; otherwise make it Public: the code holds no data and no passwords) → Create.
-2. **Add file → Upload files** → drag everything in this folder **except `data-export.json`** → Commit.
-3. **Settings → Pages** → Source: **Deploy from a branch** → Branch: `main`, folder `/ (root)` → Save. After a minute your app is at `https://YOUR-USERNAME.github.io/task-quest/`.
-
-**5. Allow that address to sign in**
-Firebase → **Authentication → Settings → Authorized domains** → **Add domain** → `YOUR-USERNAME.github.io`.
-
-**6. Move your data in (once)**
-1. Open `https://YOUR-USERNAME.github.io/task-quest/import.html`.
-2. Sign in with Google, choose `data-export.json` from your computer, press **Import**. You should see: tasks 79, questions 7, shira 10, rewards 4, wins 6, tips 1.
-3. Open the app and check your tasks are there. Then delete `import.html` from GitHub if you like.
-
-## Installing on a phone
-
-Open `https://YOUR-USERNAME.github.io/task-quest/` and sign in with Google, then:
-- **iPhone (Safari):** Share → **Add to Home Screen** → Add.
-- **Android (Chrome):** ⋮ → **Install app** (or Add to Home screen).
-
-It opens full screen with the Task Quest rocket icon, and keeps working offline (changes sync when back online).
-
-## Switching over
-Use both versions side by side for a day or two. When the new app has everything, stop using the claude.ai one so changes don't go to two places. Anything added in the old app after the export won't move automatically; ask Claude for a fresh `data-export.json` and import again (it's safe to repeat).
-
-## Not included yet
-- **Push notifications when the app is closed** (reminders, tips, "Remind Mike"): these need Firebase Cloud Functions (Blaze plan, usually still free at this size). Good next step, best done in Claude Code with `PROJECT-BRIEF.md`.
-- **Google Play Store listing:** later, by wrapping this same app.
-
-## Updating the app later
-Edit files and upload them to the same GitHub repo; phones pick up the new version the next time the app is opened with a connection.
+1. Get a fresh `data-export.json` (ask Claude in the chat where the claude.ai version lives).
+2. Open https://shira-ea.github.io/task-quest/import.html, sign in, pick the file, press **Check what will change**.
+3. It lists anything that's in the app but not in the file. Choose **remove** if the file is the newer copy, or **keep** if those were added in the app.

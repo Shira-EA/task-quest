@@ -98,6 +98,13 @@ button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke
 .sec-list{min-height:40px}
 .done{color:var(--muted);text-decoration:line-through}
 .handle{align-self:flex-start;padding:2px 4px;color:var(--muted);touch-action:none;cursor:grab;user-select:none;line-height:1.3}
+/* Reorder column: ▲ above the drag dots, ▼ below */
+.mover{display:flex;flex-direction:column;align-items:center;align-self:flex-start;margin:-4px 0 0 -6px}
+.mover .handle{align-self:center;padding:0 4px;line-height:1.1}
+button.mv{width:26px;height:20px;padding:0;background:transparent;border:0;border-radius:6px;color:var(--muted);font-size:10px}
+button.mv:hover:not(:disabled){color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+button.mv:disabled{opacity:.25;cursor:default}
+@media (pointer:coarse){button.mv{width:30px;height:24px}}
 .dragging{opacity:.4}
 .dropline{height:4px;border-radius:2px;background:var(--accent);margin:2px 0}
 .row-wrap .row{row-gap:8px;padding:10px 0}
@@ -1031,6 +1038,19 @@ function startDrag(e, wrap, t) {
   window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
 }
 
+// ---- Move up / down by tap (same order as dragging) ----
+let moveFocus = null; // after a move, the keyboard stays on the same arrow
+function moveTask(t, dir) {
+  const list = topTasks(!!t.master, catOf(t)), i = list.findIndex(x => x.id === t.id), j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  const order = list.slice(); order.splice(i, 1); order.splice(j, 0, t);
+  const prev = order[j - 1], next = order[j + 1];
+  const r = prev && next ? (rank(prev) + rank(next)) / 2 : prev ? rank(prev) + 1000 : rank(next) - 1000;
+  moveFocus = { id: t.id, dir };
+  if ((!prev || rank(prev) < r) && (!next || r < rank(next))) update(t, rankData(t, r));
+  else { const base = Math.min(...order.map(rank)); order.forEach((x, k) => update(x, rankData(x, base + k * 1000))); } // tied ranks: space the list out once
+}
+
 // ---- Modals: 7-day question and printout ----
 function modal(text, buttons, id) {
   const m = el("div", "", "modal"); m.dataset.id = id || ""; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true");
@@ -1099,7 +1119,12 @@ function syncPrompt() {
 
 // ---- Printout (PDF): compact list; TFT tasks get a blank row for handwritten notes ----
 const ageDays = t => Math.floor((Date.now() - startOf(t)) / DAY);
-const flat = (t, level = 0) => [{ text: printText(cap(t.title)), level, age: ageDays(t) >= ASK_DAYS ? ageDays(t) + "d" : "" },
+// A follow-up printed on its own (its original task is done, elsewhere or gone) names that task, so it has context.
+const printTitle = (t, level) => {
+  const p = level === 0 && t.parentId && tasks.find(x => x.id === t.parentId);
+  return printText(cap(t.title)) + (p ? " (follow-up to: " + printText(cap(p.title)) + (p.done ? ", done" : "") + ")" : "");
+};
+const flat = (t, level = 0) => [{ text: printTitle(t, level), level, age: ageDays(t) >= ASK_DAYS ? ageDays(t) + "d" : "" },
   ...children(t).flatMap(k => flat(k, Math.min(level + 1, 2)))];
 function printModel(v) {
   const sections = [];
@@ -1161,9 +1186,12 @@ function makePdf(model) {
   const need = h => { if (y + h > BOTTOM) { doc.addPage(); y = TOP; } };
   const font = (style, size, gray) => { doc.setFont("helvetica", style); doc.setFontSize(size); doc.setTextColor(gray); };
   const rule = (x1, x2, gray) => { doc.setDrawColor(gray); doc.setLineWidth(0.2); doc.line(x1, y, x2, y); };
+  // Title with today's date right beside it, then the waving astronaut
   font("bold", 14, 20); doc.text("Task Quest", L, y);
-  pdfAstro(doc, "wave", L + doc.getTextWidth("Task Quest") + 4, y - 8.6, .8);
-  font("normal", 10, 110); doc.text(model.date, R, y, { align: "right" });
+  let hx = L + doc.getTextWidth("Task Quest") + 2.5;
+  font("normal", 12, 90); doc.text("· " + model.date, hx, y);
+  hx += doc.getTextWidth("· " + model.date) + 4;
+  pdfAstro(doc, "wave", hx, y - 8.6, .8);
   y += 3; rule(L, R, 190); y += 7;
   if (!model.sections.length) { font("normal", FS, 110); doc.text("No open tasks.", L, y); }
   model.sections.forEach(s => {
@@ -1654,10 +1682,18 @@ function taskRow(t, mode, nested) {
   const wrap = el("div", "", "row-wrap"), row = el("div", "", "row"), acts = el("div", "", "acts");
   wrap.dataset.id = t.id;
   if (editFor === t.id) wrap.classList.add("editing");
-  if (cfg.drag && !nested) {
-    const h = el("span", "⋮⋮", "handle");
+  if (cfg.drag && !nested) { // ▲ / drag dots / ▼: tap an arrow or drag the dots to reorder
+    const sibs = topTasks(!!t.master, catOf(t)), at = sibs.findIndex(x => x.id === t.id);
+    const mv = (dir, txt, label) => {
+      const b = el("button", txt, "mv"); b.dataset.move = dir; b.title = label; b.setAttribute("aria-label", label + ": " + cap(t.title));
+      b.disabled = dir < 0 ? at <= 0 : at >= sibs.length - 1;
+      b.onclick = e => { e.stopPropagation(); moveTask(t, dir); };
+      return b;
+    };
+    const h = el("span", "⋮⋮", "handle"); h.title = "Drag to move";
     h.addEventListener("pointerdown", e => startDrag(e, wrap, t));
-    row.append(h);
+    const col = el("div", "", "mover"); col.append(mv(-1, "▲", "Move up"), h, mv(1, "▼", "Move down"));
+    row.append(col);
   }
   cfg.buttons.map(k => BUTTONS[k]).filter(s => !(s.top && nested)).forEach(s => acts.append(button(s, t)));
   if (cfg.age) {
@@ -1726,6 +1762,12 @@ function render() {
   syncPrompt();
   fitTitles();
   showTip();
+  if (moveFocus) { // keep the keyboard on the arrow just used (or its partner, at the end of a list)
+    const w = document.querySelector('.row-wrap[data-id="' + moveFocus.id + '"]');
+    const b = w && (w.querySelector('.mv[data-move="' + moveFocus.dir + '"]:not(:disabled)') || w.querySelector(".mv:not(:disabled)"));
+    if (b) b.focus({ preventScroll: true });
+    if (w) moveFocus = null;
+  }
 }
 
 // Let the title use up to two lines; whatever doesn't fit continues at the start of the smaller line.

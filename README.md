@@ -17,7 +17,7 @@ Everything syncs between devices and people within seconds, and keeps working of
 
 ## Making changes
 
-Changes are made with **Claude Code** (claude.ai/code) connected to this repository. `CLAUDE.md` tells Claude everything about the app. Claude makes the change and opens a pull request; once it's merged into `main`, GitHub Pages publishes it in 1–2 minutes, and everyone gets it the next time they open the app.
+Changes are made with **Claude Code** (claude.ai/code) connected to this repository. `CLAUDE.md` tells Claude everything about the app. Claude makes the change and opens a pull request; once it's merged into `main`, GitHub Pages publishes it in 1–2 minutes, and open apps update by themselves the next time they come back on screen.
 
 ## Files
 

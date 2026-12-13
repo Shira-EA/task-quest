@@ -23,7 +23,7 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 /* Type scale: 15px body and titles, 13px secondary, 12px labels only */
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-main{max-width:560px;margin:0 auto;padding:16px}
+main{max-width:max(560px,min(760px,100vw - 320px));margin:0 auto;padding:16px} /* wider on computers, still leaving side room for the crew */
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
 h1{font-size:1.25rem;line-height:1.2;margin:0 0 4px}
 h2{font-size:15px;line-height:1.3;margin:0 0 8px}
@@ -1924,7 +1924,23 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitles)
 </script>
 <script>
 // Installable app: offline support and "Add to Home Screen".
-if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+// Updates arrive by themselves: each time the app comes back on screen it asks for a newer sw.js (one tiny request),
+// and when a new version takes over, the page reloads, waiting if someone is typing. Sign-in and data survive a reload.
+if ("serviceWorker" in navigator) addEventListener("load", () => {
+  const sw = navigator.serviceWorker, hadOne = !!sw.controller;
+  sw.register("sw.js").then(reg => {
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+  if (!hadOne) return; // first install: nothing old to replace
+  let reloading = false;
+  const typing = () => document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  const reload = () => { if (reloading || (!document.hidden && typing())) return; reloading = true; location.reload(); };
+  sw.addEventListener("controllerchange", () => {
+    reload();
+    document.addEventListener("focusout", () => setTimeout(reload, 300));
+    document.addEventListener("visibilitychange", reload);
+  });
+});
 </script>
 </body>
 </html>

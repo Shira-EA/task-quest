@@ -1656,7 +1656,8 @@ function reminderList() {
   up.forEach(r => { const c = el("button", "Cancel", "link"); c.onclick = () => { remRef.doc(r.id).delete().catch(showError); c.closest(".row").remove(); }; row(r, r.at ? fmtWhen(r.at) : "sending…", c); });
   if (sent.length) list.append(el("div", "Sent this week", "label"));
   sent.forEach(r => row(r, "Sent " + fmtWhen(r.sentAt) + " · " + (r.delivered === undefined ? "sending…"
-    : r.delivered ? "reached " + (r.to === me ? "your" : nameOf(r.to) + "’s") + " phone" : "didn’t reach a phone (reminders not turned on)")));
+    : (r.delivered ? "reached " + (r.to === me ? "your" : nameOf(r.to) + "’s") + " phone" : r.chat ? "not on the phone (reminders not turned on)" : "didn’t reach a phone (reminders not turned on)")
+      + (r.chat ? " · in Google Chat" : ""))));
   return list;
 }
 // Mike: a one-time "Turn on" notice (or, on an iPhone browser, how to add the app to the Home Screen first).

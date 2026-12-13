@@ -1,6 +1,6 @@
 // Offline support: keep the app and the libraries it loads, so Task Quest opens without a connection.
 // Data itself is kept offline by Firestore's own cache (see firebase-adapter.js).
-const CACHE = "taskquest-v7";
+const CACHE = "taskquest-v8";
 const SHELL = ["./", "./index.html", "./firebase-config.js", "./firebase-adapter.js", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 // GitHub Pages lets browsers reuse files for 10 minutes, which would hand an update the old copy.

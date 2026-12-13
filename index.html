@@ -1928,15 +1928,18 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitles)
 if ("serviceWorker" in navigator) addEventListener("load", () => {
   const sw = navigator.serviceWorker, hadOne = !!sw.controller;
   sw.register("sw.js").then(reg => {
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+    const check = () => { if (!document.hidden) reg.update().catch(() => {}); };
+    document.addEventListener("visibilitychange", check);
+    setInterval(check, 30 * 60e3); // a computer that keeps the app open all day still gets updates
   }).catch(() => {});
   if (!hadOne) return; // first install: nothing old to replace
   let reloading = false;
-  const typing = () => document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  // Typing = any text box on the page has unsaved words in it (an empty box with the cursor, as on computers, doesn't count).
+  const typing = () => [...document.querySelectorAll("input:not([type]),input[type=text],input[type=search],textarea")].some(i => i.value.trim() !== "");
   const reload = () => { if (reloading || (!document.hidden && typing())) return; reloading = true; location.reload(); };
   sw.addEventListener("controllerchange", () => {
     reload();
-    document.addEventListener("focusout", () => setTimeout(reload, 300));
+    setInterval(reload, 2000); // still typing: try again every 2 seconds until the box is empty or left (runs only right after an update)
     document.addEventListener("visibilitychange", reload);
   });
 });

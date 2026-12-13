@@ -1,9 +1,11 @@
 // Offline support: keep the app and the libraries it loads, so Task Quest opens without a connection.
 // Data itself is kept offline by Firestore's own cache (see firebase-adapter.js).
-const CACHE = "taskquest-v6";
+const CACHE = "taskquest-v7";
 const SHELL = ["./", "./index.html", "./firebase-config.js", "./firebase-adapter.js", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
-self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
+// GitHub Pages lets browsers reuse files for 10 minutes, which would hand an update the old copy.
+// So the app's own files always skip that: "reload" on install, and a quick freshness check (no-cache) on every fetch.
+self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" }))))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))));
   self.clients.claim();
@@ -17,6 +19,6 @@ self.addEventListener("fetch", e => {
   if (cdn) {
     e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return res; })));
   } else if (url.origin === location.origin) {
-    e.respondWith(fetch(e.request).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return res; }).catch(() => caches.match(e.request).then(hit => hit || caches.match("./index.html"))));
+    e.respondWith(fetch(e.request.url, { cache: "no-cache" }).then(res => res.redirected ? fetch(e.request) : res).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return res; }).catch(() => caches.match(e.request).then(hit => hit || caches.match("./index.html"))));
   }
 });

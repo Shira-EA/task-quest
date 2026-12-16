@@ -1615,7 +1615,7 @@ function tipsPanel() {
 // ---- Reminders for Mike (⏰ Remind, for Shira and Dina): they pop up on his phone at the chosen time, even with the
 // app closed. functions/index.js sends them; `devices` holds each phone that allowed notifications. ----
 const NAMES = { va: "Shira", dina: "Dina", mike: "Mike" }; // by the part of the email before the @
-let me = "", MIKE = "", push = null, remRef = null, reminders = [], devices = [];
+let me = "", MIKE = "", push = null, remCol = null, remRef = null, reminders = [], devices = []; // remRef: Shira/Dina's live list
 const nameOf = email => { const id = (email || "someone").split("@")[0]; return NAMES[id] || id; };
 const localInput = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 6e4).toISOString().slice(0, 16); // for <input type=datetime-local>
 const fmtWhen = ms => new Date(ms).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -1636,6 +1636,12 @@ function remindPanel(taskId) {
   box.append(ta, linkBtn, pick, when, err);
   if (self.FIREBASE_VAPID_KEY && !devices.some(d => d.email === MIKE)) box.append(el("div", "⚠ Mike hasn’t turned reminders on yet.", "muted"));
   m.querySelector("p").after(box, reminderList());
+  if (push) push.supported().then(ok => { // Mike's replies pop up on the sender's phone, once it allows notifications
+    if (!ok || push.state() !== "default" || !m.isConnected) return;
+    const on = el("button", "🔔 Get Mike’s replies on this device", "link linkbtn");
+    on.onclick = async () => { on.remove(); if (await push.enable().catch(() => false)) toast("🔔 Mike’s replies will pop up here.", []); };
+    box.append(on);
+  });
   const [now, sched] = m.querySelectorAll(".acts button");
   const send = at => {
     const t = tasks.find(x => x.id === pick.value), text = ta.value.trim();
@@ -1664,12 +1670,34 @@ function reminderList() {
   });
   return list;
 }
-// A reminder tapped on Mike's phone opens the app at its task (…/#task=ID).
+// A reminder tapped on Mike's phone opens the app at its task, with a reply box (…/#r=REMINDER&task=TASK).
+const goToTask = id => { const t = tasks.find(x => x.id === id && live(x) && !x.shiraAt); if (t) goToRow(t.master ? "master" : "today", t.id, t.parentId); };
 function openLinkedTask() {
-  const id = (location.hash.match(/^#task=(.+)$/) || [])[1], t = id && tasks.find(x => x.id === id);
-  if (!t) return;
+  const q = new URLSearchParams(location.hash.slice(1)), rid = q.get("r"), taskId = q.get("task");
+  if (!rid && !taskId) return;
   history.replaceState(null, "", location.pathname + location.search);
-  if (live(t) && !t.shiraAt) goToRow(t.master ? "master" : "today", t.id, t.parentId);
+  if (taskId) goToTask(taskId);
+  if (rid) replyPanel(rid);
+}
+// The reminder, with an optional reply that pops up on the sender's phone (functions/index.js → onReply).
+async function replyPanel(rid) {
+  if (!remCol || document.querySelector(".modal.reply")) return;
+  const snap = await remCol.doc(rid).get().catch(() => null), r = snap && snap.exists ? snap.data() : null;
+  if (!r) return; // cancelled or cleaned up
+  const from = nameOf(r.by), t = r.taskId && tasks.find(x => x.id === r.taskId && live(x));
+  const m = modal("⏰ From " + from + "\n" + remText(r), [["Send reply", "ok"], ...(t ? [["Go to task", "", () => goToTask(t.id)]] : []), ["Close", "link"]]);
+  m.classList.add("reply");
+  const box = el("div", "", "tipcompose"), ta = el("textarea"), err = el("div", "", "err");
+  ta.placeholder = "Reply to " + from + " (optional)"; ta.maxLength = 240; ta.setAttribute("autocapitalize", "sentences");
+  if (r.reply) box.append(el("div", "You replied: " + r.reply, "muted"));
+  box.append(ta, err); m.querySelector("p").after(box);
+  const sendBtn = m.querySelector(".acts button");
+  sendBtn.onclick = () => {
+    const reply = ta.value.trim();
+    if (!reply) { err.textContent = "Write your reply first."; ta.focus(); return; }
+    m.remove();
+    remCol.doc(rid).update({ reply, repliedAt: Date.now() }).then(() => toast("💬 Reply sent to " + from, [])).catch(showError);
+  };
 }
 addEventListener("hashchange", openLinkedTask);
 // Mike: a "Turn on reminders" pop-up that covers the app until reminders are on (Shira asked for it to stay until he does it).
@@ -1678,8 +1706,7 @@ addEventListener("hashchange", openLinkedTask);
 // Anyone who already allowed notifications: keep this phone on file quietly (written weekly at most).
 async function setupPush() {
   if (!push) return;
-  push.onForeground(n => { const t = tasks.find(x => x.id === n.taskId && live(x));
-    modal((n.title || "⏰ Reminder") + "\n" + (n.body || ""), t ? [["Go to task", "ok", () => goToRow(t.master ? "master" : "today", t.id, t.parentId)], ["OK", "link"]] : [["OK", "ok"]]); });
+  push.onForeground(n => n.rid ? replyPanel(n.rid) : modal((n.title || "🔔") + "\n" + (n.body || ""), [["OK", "ok"]])); // a reminder, or a reply to yours
   const supported = await push.supported();
   if (supported && push.state() === "granted") return push.enable().catch(() => {});
   if (me !== MIKE || !self.FIREBASE_VAPID_KEY) return;
@@ -2022,9 +2049,10 @@ async function init() {
   }, showError);
   db.collection("settings").onSnapshot(snap => setTestMode(docsOf(snap).some(d => d.id === "env" && d.test)), () => {});
   me = (await claude.use("me")) || ""; MIKE = "mike@" + me.split("@")[1]; push = await claude.use("push");
+  remCol = db.collection("reminders");
   if (me && me !== MIKE) { // Shira and Dina: the ⏰ Remind button and its lists (Mike's phone doesn't need to listen)
     $("remindBtn").hidden = false; $("remindBtn").onclick = () => remindPanel();
-    remRef = db.collection("reminders");
+    remRef = remCol;
     let firstR = true;
     remRef.onSnapshot(snap => {
       reminders = docsOf(snap); render();

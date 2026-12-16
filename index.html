@@ -146,6 +146,7 @@ body.picking main button:not(.tab):hover,body.picking main .row-wrap:hover,body.
 .tipcompose textarea{width:100%;min-height:80px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:16px;resize:vertical}
 .tipcompose{display:grid;gap:8px}.tipcompose input{width:100%}.tipcompose .err{color:#c92a2a;font-size:13px}
 .headacts{display:flex;gap:6px;flex:none}
+.modal.pushgate{z-index:100}.pushgate h2{margin:0 0 8px;font-size:1.15rem}.pushgate ol{margin:8px 0 0;padding-left:20px}.pushgate li{margin:4px 0}
 .tiplist .label{margin:12px 0 2px}
 /* A row found by the duplicate check flashes briefly */
 .flashrow{animation:flashrow 1.6s ease-out}
@@ -280,7 +281,6 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
     <button class="tab" id="tabShira"></button>
   </div>
   <div id="todayView">
-    <div id="pushNotice" class="asknotice" hidden></div>
     <div id="askNotice" class="asknotice" hidden></div>
     <div id="banner" class="banner" hidden></div>
     <div class="card addcard" id="todayAdd"></div>
@@ -1660,34 +1660,50 @@ function reminderList() {
       + (r.chat ? " · in Google Chat" : ""))));
   return list;
 }
-// Mike: a one-time "Turn on" notice (or, on an iPhone browser, how to add the app to the Home Screen first).
+// Mike: a "Turn on reminders" pop-up that covers the app until reminders are on (Shira asked for it to stay until he does it).
+// It only appears where reminders can actually work, so it can never lock him out: on an iPhone browser it shows the
+// Add to Home Screen steps instead (the Home Screen app is where iPhone reminders work).
 // Anyone who already allowed notifications: keep this phone on file quietly (written weekly at most).
 async function setupPush() {
   if (!push) return;
   push.onForeground(n => modal((n.title || "⏰ Reminder") + "\n" + (n.body || ""), [["OK", "ok"]]));
-  if (!(await push.supported())) { if (me === MIKE && self.FIREBASE_VAPID_KEY && /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone) pushNotice("ios"); return; }
-  if (push.state() === "granted") push.enable().catch(() => {});
-  else if (me === MIKE && push.state() === "default") pushNotice("ask");
+  const supported = await push.supported();
+  if (supported && push.state() === "granted") return push.enable().catch(() => {});
+  if (me !== MIKE || !self.FIREBASE_VAPID_KEY) return;
+  if (supported) pushGate(push.state() === "denied" ? "blocked" : "ask");
+  else if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone) pushGate("ios");
 }
-function pushNotice(kind) {
-  const LATER = "tq.pushLater";
-  try { if (Date.now() - (+localStorage.getItem(LATER) || 0) < 3 * DAY) return; } catch {}
-  const n = $("pushNotice"), txt = el("div", "", "grow"), later = el("button", "Not now", "link");
-  later.onclick = () => { try { localStorage.setItem(LATER, Date.now()); } catch {} n.hidden = true; };
+function pushGate(kind) {
+  document.querySelector(".pushgate")?.remove();
+  const m = el("div", "", "modal pushgate"), c = el("div", "", "modal-card"), acts = el("div", "", "acts");
+  m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true");
+  const steps = list => { const ol = el("ol"); list.forEach(t => ol.append(el("li", t))); return ol; };
+  const done = () => { m.remove(); document.removeEventListener("visibilitychange", recheck); toast("🔔 Reminders are on for this phone.", []); };
+  // Back from the phone's settings already allowed? Close by itself.
+  const recheck = () => { if (!document.hidden && push.state() === "granted") push.enable().catch(() => {}).then(done); };
+  c.append(el("h2", "🔔 Turn on reminders"));
   if (kind === "ios") {
-    txt.append(el("div", "🔔 Get reminders on this iPhone"), el("div", "Tap Share, then “Add to Home Screen”, and open Task Quest from there.", "muted"));
-    n.replaceChildren(txt, later);
+    c.append(el("p", "Shira and Dina send you reminders. On iPhone they only pop up in the Task Quest app on your Home Screen:"),
+      steps(["Tap the Share button (the square with an arrow) at the bottom of Safari.", "Tap “Add to Home Screen”, then “Add”.", "Open Task Quest from the new icon on your Home Screen."]));
+  } else if (kind === "blocked") {
+    const again = el("button", "I’ve allowed it", "ok");
+    again.onclick = () => push.state() === "granted" ? recheck() : (again.textContent = "Still blocked: try the steps again");
+    c.append(el("p", "Notifications are blocked for Task Quest, so reminders from Shira and Dina can’t reach you. To allow them:"),
+      steps(["Open this phone’s Settings (or tap the 🔒 or ⓘ next to the web address).", "Find Notifications for Task Quest (or this website).", "Switch them to Allow, then come back here."]));
+    acts.append(again); document.addEventListener("visibilitychange", recheck);
   } else {
     const on = el("button", "Turn on", "ok");
     on.onclick = async () => {
-      n.hidden = true;
-      if (await push.enable().catch(() => false)) toast("🔔 Reminders are on for this phone.", []);
-      else modal("Reminders are blocked for Task Quest. Allow notifications for it in this phone’s settings, then open the app again.", [["OK", "ok"]]);
+      on.disabled = true;
+      const ok = await push.enable().catch(() => false);
+      if (ok || push.state() === "granted") done(); // allowed (if recording this phone hiccupped, it retries next open)
+      else if (push.state() === "denied") pushGate("blocked");
+      else on.disabled = false; // closed the question without answering: ask again
     };
-    txt.append(el("div", "🔔 Get reminders from Shira and Dina"), el("div", "They pop up on this phone, even when the app is closed.", "muted"));
-    n.replaceChildren(txt, on, later);
+    c.append(el("p", "Shira and Dina send you reminders. Turn them on so they pop up on this phone, even when the app is closed. When your phone asks, tap “Allow”."));
+    acts.append(on);
   }
-  n.hidden = false;
+  c.append(acts); m.append(c); document.body.append(m);
 }
 
 // ---- Rendering ----

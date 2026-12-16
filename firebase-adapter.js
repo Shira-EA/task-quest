@@ -56,7 +56,7 @@ const push = {
     return true;
   },
   // While the app is open, a reminder arrives here instead of as a system notification.
-  onForeground(cb) { push.supported().then(ok => ok && onMessage(getMessaging(app), p => cb(p.notification || {}))); }
+  onForeground(cb) { push.supported().then(ok => ok && onMessage(getMessaging(app), p => cb({ ...(p.notification || {}), taskId: (p.data || {}).taskId }))); }
 };
 
 // Sign-in screen: shown until someone on the allowlist signs in with Google.

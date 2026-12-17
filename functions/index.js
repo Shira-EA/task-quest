@@ -32,12 +32,13 @@ const clip = s => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.le
 async function notify(email, { title, body, tag, link, data }) {
   const devices = await db.collection("devices").where("email", "==", (email || "").toLowerCase()).get();
   const tokens = devices.docs.map(x => x.id);
-  if (!tokens.length) return 0;
+  if (!tokens.length) { console.log("notify", who(email), "- no devices on file (notifications not turned on)"); return 0; }
   const res = await getMessaging().sendEachForMulticast({ tokens, data, webpush: {
     headers: { Urgency: "high", TTL: "86400" }, // reach a locked phone promptly; drop it after a day
     notification: { title, body: clip(body), icon: APP + "icon-192.png", tag },
     fcmOptions: { link }
   } });
+  console.log("notify", who(email), "- devices:", tokens.length, "reached:", res.successCount, res.responses.filter(r => r.error).map(r => r.error.code).join(", "));
   // Forget phones that uninstalled the app or turned notifications off.
   await Promise.all(res.responses.map((r, i) => r.error && DEAD_TOKEN.includes(r.error.code) ? db.doc("devices/" + tokens[i]).delete() : null));
   return res.successCount;

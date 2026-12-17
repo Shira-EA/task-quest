@@ -59,17 +59,18 @@ const push = {
   onForeground(cb) { push.supported().then(ok => ok && onMessage(getMessaging(app), p => cb({ ...(p.notification || {}), taskId: (p.data || {}).taskId, rid: (p.data || {}).rid }))); }
 };
 
-// Sign-in screen: shown until someone on the allowlist signs in with Google.
+// Sign-in screen: shown until someone on the allowlist signs in with Google. While Firebase is still checking for a
+// saved sign-in (every open, and longer right after an update), it only says "Opening…": no button that looks like a logout.
 const gate = document.createElement("div");
 gate.id = "gate";
 gate.innerHTML = `<div class="gate-card"><img src="icon-192.png" alt="" width="96" height="96">
-  <h1>Task Quest</h1><p id="gateMsg">Sign in with your Google account to open your tasks.</p>
-  <button id="gateIn">Sign in with Google</button><button id="gateOut" class="link" hidden>Use a different account</button></div>`;
+  <h1>Task Quest</h1><p id="gateMsg">Opening your tasks…</p>
+  <button id="gateIn" hidden>Sign in with Google</button><button id="gateOut" class="link" hidden>Use a different account</button></div>`;
 const css = document.createElement("style");
 css.textContent = `#gate{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:24px;background:var(--bg,#eef4fb)}
 #gate[hidden]{display:none}.gate-card{max-width:340px;text-align:center}.gate-card h1{margin:8px 0 6px}
 .gate-card p{color:var(--muted,#5a6573);margin:0 0 18px}.gate-card button{height:44px;padding:0 18px;font-size:16px}
-.gate-card .link{display:block;margin:12px auto 0}`;
+.gate-card .link{display:block;margin:12px auto 0}.gate-card button[hidden]{display:none}`;
 document.head.append(css); document.body.append(gate);
 const msg = t => { document.getElementById("gateMsg").textContent = t; };
 let ready = false;
@@ -81,6 +82,7 @@ document.getElementById("gateIn").onclick = async () => {
 document.getElementById("gateOut").onclick = () => signOut(auth);
 onAuthStateChanged(auth, async user => {
   const out = document.getElementById("gateOut");
+  document.getElementById("gateIn").hidden = !!user; // the button only appears when nobody is signed in
   if (!user) { gate.hidden = false; out.hidden = true; msg("Sign in with your Google account to open your tasks."); return; }
   try { await getDoc(doc(fs, "access", "check")); } // the security rules only let listed emails read
   catch (e) {

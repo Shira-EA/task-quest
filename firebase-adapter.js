@@ -4,12 +4,15 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc,
-  onSnapshot, addDoc, getDoc, setDoc, updateDoc, deleteDoc, waitForPendingWrites } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  onSnapshot, addDoc, getDoc, setDoc, updateDoc, deleteDoc, waitForPendingWrites,
+  getDocFromServer, disableNetwork, enableNetwork } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
 const app = initializeApp(window.FIREBASE_CONFIG);
 const auth = getAuth(app);
-const fs = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+const LONG = "tq.longPoll"; // set by sync.test() on a device whose network cuts live connections: short requests instead
+const fs = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  ...(localStorage.getItem(LONG) ? { experimentalForceLongPolling: true } : {}) });
 
 // Changes are kept on the device until the server has them, which can take hours on a network that blocks Firebase.
 // sync.watch(cb) gets true when something has waited 10 seconds, and false once everything is saved. It looks only
@@ -22,7 +25,30 @@ async function checkSaved() {
   do { changed = false; await waitForPendingWrites(fs).catch(() => {}); } while (changed);
   clearTimeout(late); checking = false; onUnsaved(false);
 }
-const sync = { watch(cb) { onUnsaved = cb; checkSaved(); } };
+// "Test & fix": finds what is blocked and tries to get through. It reconnects first; if ordinary requests work but the
+// live connection doesn't, it switches this device to short requests (LONG), which needs a reload and a second test.
+const within = (ms, p) => Promise.race([p.then(() => true, () => false), new Promise(r => setTimeout(r, ms, false))]);
+const getsThrough = async () => (await Promise.all([
+  within(9e3, getDocFromServer(doc(fs, "access", "check")).catch(e => { if (e.code !== "permission-denied") throw e; })), // a "no" is an answer too
+  within(9e3, waitForPendingWrites(fs))])).every(Boolean);
+async function testConnection() {
+  const data = "https://firestore.googleapis.com/v1/projects/" + app.options.projectId + "/databases/(default)/documents/access/check";
+  let [internet, database, signIn, live] = await Promise.all([
+    within(9e3, fetch("./manifest.webmanifest", { method: "HEAD", cache: "no-store" })), // HEAD: sw.js can't answer it from its cache
+    within(9e3, fetch(data, { cache: "no-store" }).then(r => r.json())), // signed out on purpose: any answer from Google will do
+    within(9e3, auth.currentUser ? auth.currentUser.getIdToken(true) : Promise.reject()),
+    getsThrough()]);
+  const short = !!localStorage.getItem(LONG);
+  let fixed = live && short, reopen = false;
+  if (!live && database) {
+    await disableNetwork(fs); await enableNetwork(fs);
+    live = fixed = await getsThrough();
+    if (!live && short) localStorage.removeItem(LONG); // didn't help: back to normal
+    else if (!live && signIn) { localStorage.setItem(LONG, "1"); reopen = true; }
+  }
+  return { internet, database, signIn, live, fixed, reopen, short };
+}
+const sync = { watch(cb) { onUnsaved = cb; checkSaved(); }, test: testConnection };
 const saving = write => { checkSaved(); return write; };
 
 const snapOf = s => ({ docs: s.docs.map(d => ({ id: d.id, data: () => d.data() })) });

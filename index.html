@@ -223,7 +223,7 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
 .testbar .acts{margin-top:8px}
 .nest{margin-left:12px;border-left:2px solid var(--line);padding-left:10px}
 .collapsed{display:none}
-.unsaved{position:sticky;top:0;z-index:96;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:#b02a0c;color:#fff;font-size:14px;line-height:1.4;text-align:center}.unsaved[hidden]{display:none}
+.unsaved{position:sticky;top:0;z-index:96;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:#b02a0c;color:#fff;font-size:14px;line-height:1.4;text-align:center}.unsaved[hidden]{display:none}.unsaved button{min-height:32px;margin-left:6px;padding:0 14px;border:0;background:#fff;color:#b02a0c}
 .toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:95;display:flex;align-items:center;gap:4px;width:min(420px,calc(100% - 32px));padding:6px 6px 6px 14px;border-radius:12px;background:#1a1d23;color:#fff;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .toast span{flex:1;min-width:0}
 .toast button.link{color:#ffb380;font-weight:600}
@@ -272,7 +272,7 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
 </style>
 </head>
 <body>
-<div class="unsaved" id="unsaved" role="alert" hidden>⚠ <b>Not sent yet.</b> This device can’t reach Task Quest, so Mike can’t see your latest changes and new reminders won’t go out. Keep the app open, or try another internet connection.</div>
+<div class="unsaved" id="unsaved" role="alert" hidden>⚠ <b>Not sent yet.</b> This device can’t reach Task Quest, so Mike can’t see your latest changes and new reminders won’t go out. Keep the app open. <button id="unsavedFix">Test &amp; fix</button></div>
 <main>
   <div class="card testbar" id="testBar" hidden></div>
   <div class="card topcard" id="topCard">
@@ -321,7 +321,7 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
     <details class="card"><summary id="askTrashSum">Trash</summary><div id="askTrash"></div></details>
   </div>
   <details class="card"><summary id="trashSum">Trash</summary><div id="trash"></div></details>
-  <div class="backupfoot"><button class="link" id="backupBtn">💾 Download a backup</button></div>
+  <div class="backupfoot"><button class="link" id="backupBtn">💾 Download a backup</button><button class="link" id="testBtn" hidden>🔧 Test connection</button></div>
   <div class="muted" id="status"></div>
 </main>
 <script src="firebase-config.js"></script>
@@ -2072,9 +2072,35 @@ async function init() {
     }, showError);
     db.collection("devices").onSnapshot(snap => { devices = docsOf(snap); }, () => {});
     const sync = await claude.use("sync"); // a reminder stuck on this device can't go out, so say so
-    if (sync) sync.watch(stuck => { $("unsaved").hidden = !stuck; });
+    if (sync) {
+      sync.watch(stuck => { $("unsaved").hidden = !stuck; });
+      $("testBtn").hidden = false; $("testBtn").onclick = $("unsavedFix").onclick = () => connectionTest(sync);
+      if (sessionStorage.getItem("tq.retest")) { sessionStorage.removeItem("tq.retest"); connectionTest(sync); } // reopened by the test
+    }
   }
   setupPush();
+}
+// "Test & fix" (in the red bar) and "🔧 Test connection" (at the bottom), for Shira and Dina: firebase-adapter.js does the
+// testing and fixing; this says what came out in plain words, with a report to paste to Claude if it's still blocked.
+async function connectionTest(sync) {
+  document.querySelector(".modal.conn")?.remove();
+  const wait = modal("🔧 Testing the connection…\nThis takes up to 20 seconds.", [["Close", "link"]]); wait.classList.add("conn");
+  const r = await sync.test();
+  if (!wait.isConnected) return;
+  wait.remove();
+  const say = r.live ? (r.fixed ? "✅ Fixed! " : "✅ Everything works. ") + "All your changes are saved and Mike can see them."
+    : r.reopen ? "This network cuts off the app’s usual connection. There’s another way to connect: the app needs to reopen, then it tests again. Nothing is lost."
+    : !r.internet ? "❌ There’s no internet on this device. Check the Wi-Fi, then test again."
+    : !r.database ? "❌ This network is blocking Task Quest, and the app can’t get around it. Use another network (like your phone’s hotspot), or ask whoever runs the internet filter to allow:\nfirestore.googleapis.com"
+    : !r.signIn ? "❌ This network is blocking the sign-in check. Use another network, or ask whoever runs the internet filter to allow:\nsecuretoken.googleapis.com"
+    : "❌ Still not getting through. Close any other Task Quest windows and test again, or use another network.";
+  const line = (ok, name) => (ok ? "✅ " : "❌ ") + name;
+  const lines = [line(r.internet, "Internet"), line(r.signIn, "Sign-in"), line(r.database, "Task Quest’s data"), line(r.live, "Sending changes")].join("\n");
+  const again = ["Test again", "ok", () => connectionTest(sync)];
+  const copy = ["Copy for Claude", "", () => navigator.clipboard.writeText("Task Quest connection test, " + new Date().toLocaleString() + "\n" + lines + "\nShort requests: " + (r.short ? "tried" : "not tried") + "\n" + say)
+    .then(() => toast("Copied. Paste it to Claude.", []), () => toast("Couldn’t copy. Send Claude a screenshot instead.", []))];
+  const reopen = ["Reopen and test", "ok", () => { sessionStorage.setItem("tq.retest", "1"); location.reload(); }];
+  modal(say + (r.live ? "" : "\n\n" + lines), r.live ? [["OK", "ok"]] : r.reopen ? [reopen, ["Not now", "link"]] : [again, copy, ["Close", "link"]]).classList.add("conn");
 }
 // ---- Test mode: only a test copy turns this on, so the real app never shows it ----
 function setTestMode(on) {

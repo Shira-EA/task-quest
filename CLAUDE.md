@@ -58,7 +58,7 @@ Keep new features on this same small API, so the app stays portable.
 
 ### Data (Firestore collections; keep names and fields)
 
-- `tasks`: `title`, `done`, `doneAt`, `createdAt`, `cat` (`"calls"` = Meetings & Calls, `"focus"` = Focus Work), `master` (true = Master list, else TFT), `morder` (Master order), `parentId` (follow-up of another task), `trashedAt`, `movedAt`, `keptAt`, `shiraAt` (handed to Shira: hidden from Mike's lists). Old fields `note` / `details` may exist on a few docs; ignore them.
+- `tasks`: `title`, `done`, `doneAt`, `createdAt`, `cat` (`"calls"` = Meetings & Calls, `"focus"` = Focus Work), `master` (true = Master list, else TFT), `order` (TFT position, lower = higher up), `morder` (Master position, higher = higher up), `parentId` (follow-up of another task), `trashedAt`, `movedAt`, `keptAt`, `shiraAt` (handed to Shira: hidden from Mike's lists). Old fields `note` / `details` may exist on a few docs; ignore them.
 - `questions` (Ask Mike): `text`, `createdAt`, `notes: [{ text, at }]`, `taskId` (question about a task), `trashedAt`, `withTask`.
 - `shira` (For Shira): `text`, `createdAt`, `notes`, `doneAt`, `trashedAt`, `fromTaskId`.
 - `rewards`: `text`, `createdAt` (reward ideas).
@@ -79,7 +79,7 @@ You have no direct access to the live data. For a data fix, either tell Shira ex
 ## Features to preserve (don't break these)
 
 - **Tabs:** TFT (tasks for today), Master list, Rewards, Ask Mike, For Shira. On phones they show short names (TFT, Master, Rewards, Ask, Shira) and must fit on one row.
-- **Tasks:** two categories per list; follow-ups nested under a task; reorder by dragging the ⋮⋮ dots or tapping ▲ / ▼ beside them (one step within the section; greyed out at the ends; follow-ups move with their task); click a title to edit in place; "more ▾" on long tasks; trash with restore (kept `KEEP_DAYS` = 21 days); Completed list; 7-day prompt to send old TFT tasks to the Master list; age tags on Master tasks (red after 30 days).
+- **Tasks:** two categories per list; follow-ups nested under a task; reorder by dragging the ⋮⋮ dots or tapping ▲ / ▼ beside them (one step within the section; greyed out at the ends; follow-ups move with their task); new tasks, and tasks sent to a list, go on **top** (`topRank`); when a task is done its open follow-ups take its place in the list (`arrange` in `completeTask`), and a finished follow-up's own follow-ups stay under the main task (`holder`); inside a task, follow-ups are in the order they were added; click a title to edit in place; "more ▾" on long tasks; trash with restore (kept `KEEP_DAYS` = 21 days); Completed list; 7-day prompt to send old TFT tasks to the Master list; age tags on Master tasks (red after 30 days).
 - **Corner icons on each task:** `→S` (send to Shira), `❓` (add an Ask Mike question about it, shows a count badge), 🗑️. Shira and Dina also get a small `⏰` stacked under the 🗑️ (remind Mike about this task; shows how many are coming up). Keep it stacked: a 4th icon side by side squeezed titles on phones.
 - **Duplicate check** when adding a task or For Shira item (similar wording → "Go to it / Add anyway / Cancel").
 - **Links in any text** (tasks, questions, For Shira, notes) become short tappable labels ("📧 Gmail email", "📄 Google Doc"…). `email: subject words` / `email from: name` become Gmail search links.

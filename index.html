@@ -855,12 +855,23 @@ let tasksRef = null, tasks = [], followUpFor = null, drag = null, lastLevel = nu
 const expanded = new Set();
 const showError = e => { $("status").textContent = "Couldn’t save: " + ((e && e.message) || "unknown error"); };
 const update = (t, data) => tasksRef.doc(t.id).update(data).catch(showError);
-const desc = (id, pred) => tasks.filter(x => x.parentId === id && pred(x)).flatMap(k => [k, ...desc(k.id, pred)]);
+const doneOnly = t => t.done && !t.trashedAt;
+const desc = (id, pred) => tasks.filter(x => x.parentId === id).flatMap(k => pred(k) ? [k, ...desc(k.id, pred)] : doneOnly(k) ? desc(k.id, pred) : []);
 // Apply one change to a task and every follow-up under it that matches `pred`.
 const cascade = (t, pred, data) => { const all = [t, ...desc(t.id, pred)]; all.forEach(x => update(x, data)); return all; };
-const children = t => tasks.filter(x => x.parentId === t.id && onList(x, t.master));
-const isTop = t => !t.parentId || !tasks.some(p => p.id === t.parentId && onList(p, t.master));
-const topTasks = (master, cat) => tasks.filter(t => onList(t, master) && isTop(t) && catOf(t) === cat).sort((a, b) => rank(a) - rank(b));
+// The open task a follow-up sits under: its main task or, if that's a finished follow-up itself, the next one up.
+const holder = t => { let p = t; do p = p.parentId && tasks.find(x => x.id === p.parentId); while (p && doneOnly(p)); return p && onList(p, t.master) ? p : null; };
+const children = t => tasks.filter(x => onList(x, t.master) && holder(x)?.id === t.id).sort((a, b) => a.createdAt - b.createdAt);
+const topTasks = (master, cat) => tasks.filter(t => onList(t, master) && catOf(t) === cat && !holder(t)).sort((a, b) => rank(a) - rank(b));
+const topRank = (master, cat) => Math.min(master ? -Date.now() : Date.now(), ...topTasks(master, cat).slice(0, 1).map(rank)) - 1000; // above everything there
+// Save new positions for `items`, which sit together in `order` (the section's top tasks, in the order wanted).
+function arrange(order, items) {
+  const i = order.indexOf(items[0]), prev = order[i - 1], next = order[i + items.length], span = 1000 * (items.length + 1);
+  const lo = prev ? rank(prev) : next ? rank(next) - span : rank(items[0]), hi = next ? rank(next) : lo + span;
+  const at = items.map((_, k) => lo + (hi - lo) * (k + 1) / (items.length + 1));
+  if ([lo, ...at, hi].every((r, k, all) => !k || all[k - 1] < r)) items.forEach((x, k) => update(x, rankData(x, at[k])));
+  else { const base = Math.min(...order.map(rank)); order.forEach((x, k) => update(x, rankData(x, base + k * 1000))); } // no room: space the list out once
+}
 
 // ---- Task actions (persistence only) ----
 // ---- Duplicate check: before adding, look for a very similar open task (TFT, Master list) or For Shira item ----
@@ -877,14 +888,15 @@ function similar(a, b) {
 }
 function findSimilar(text, skipId) {
   const t = tasks.find(x => x.id !== skipId && live(x) && !x.shiraAt && similar(text, x.title));
-  if (t) return { where: (t.master ? "on the Master list" : "on TFT") + " · " + (CATS.find(c => c.id === catOf(t)) || CATS[0]).name, text: t.title, go: () => goToRow(t.master ? "master" : "today", t.id, t.parentId) };
+  if (t) return { where: (t.master ? "on the Master list" : "on TFT") + " · " + (CATS.find(c => c.id === catOf(t)) || CATS[0]).name, text: t.title, go: () => goToRow(t.master ? "master" : "today", t.id) };
   const x = shira.find(i => !i.doneAt && !i.trashedAt && similar(text, i.text));
   if (x) return { where: "in For Shira", text: x.text, go: () => goToRow("shira", x.id) };
   return null;
 }
 // Jump to an existing row and make it flash, so it's easy to spot.
-function goToRow(tab, id, parentId) {
-  if (parentId) expanded.add(parentId);
+function goToRow(tab, id) {
+  const t = tasks.find(x => x.id === id);
+  for (let p = t && holder(t); p; p = holder(p)) expanded.add(p.id); // open the follow-ups it's in
   setTab(tab); render();
   setTimeout(() => {
     const row = document.querySelector('.row-wrap[data-id="' + id + '"]');
@@ -905,11 +917,13 @@ function addTask(input, { cat, master = false, parent = null } = {}, force = fal
   input.value = "";
   const task = { title, done: false, createdAt: Date.now(), cat: parent ? catOf(parent) : cat };
   if (master || (parent && parent.master)) task.master = true;
+  Object.assign(task, rankData(task, topRank(!!task.master, task.cat))); // new tasks go on top
   if (parent) { task.parentId = parent.id; followUpFor = null; expanded.add(parent.id); }
   tasksRef.add(task).catch(showError);
 }
 function completeTask(t, button) {
-  const now = Date.now(), r = completion(t, now);
+  const now = Date.now(), r = completion(t, now), kids = children(t), order = topTasks(!!t.master, catOf(t)), i = order.findIndex(x => x.id === t.id);
+  if (kids.length && i >= 0) { order.splice(i, 1, ...kids); arrange(order, kids); } // its follow-ups take its place in the list
   update(t, { done: true, doneAt: now });
   showXpFloat(button, r.xp, r.step);
   if (r.levelUp) drawReward(r.levelUp);
@@ -942,8 +956,8 @@ function editBox(t) {
   setTimeout(() => { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); });
   return box;
 }
-const sendToMaster = t => cascade(t, x => onList(x, false), { master: true, morder: Date.now() });
-const sendToToday = t => cascade(t, x => onList(x, true), { master: false, movedAt: Date.now() });
+const sendToMaster = t => cascade(t, x => onList(x, false), { master: true, morder: -topRank(true, catOf(t)) });
+const sendToToday = t => cascade(t, x => onList(x, true), { master: false, movedAt: Date.now(), order: topRank(false, catOf(t)) });
 // Sent from a task's button: confirm with Undo. After 4 times, offer "Don't show again" (remembered per browser).
 const TOAST_KEY = "tq.masterToast";
 const store = { get: () => { try { return JSON.parse(localStorage.getItem(TOAST_KEY)) || { n: 0 }; } catch { return { n: 0 }; } },
@@ -1056,12 +1070,9 @@ let moveFocus = null; // after a move, the keyboard stays on the same arrow
 function moveTask(t, dir) {
   const list = topTasks(!!t.master, catOf(t)), i = list.findIndex(x => x.id === t.id), j = i + dir;
   if (i < 0 || j < 0 || j >= list.length) return;
-  const order = list.slice(); order.splice(i, 1); order.splice(j, 0, t);
-  const prev = order[j - 1], next = order[j + 1];
-  const r = prev && next ? (rank(prev) + rank(next)) / 2 : prev ? rank(prev) + 1000 : rank(next) - 1000;
+  const order = list.slice(); order.splice(j, 0, ...order.splice(i, 1));
   moveFocus = { id: t.id, dir };
-  if ((!prev || rank(prev) < r) && (!next || r < rank(next))) update(t, rankData(t, r));
-  else { const base = Math.min(...order.map(rank)); order.forEach((x, k) => update(x, rankData(x, base + k * 1000))); } // tied ranks: space the list out once
+  arrange(order, [order[j]]);
 }
 
 // ---- Modals: 7-day question and printout ----
@@ -1673,7 +1684,7 @@ function reminderList() {
   return list;
 }
 // A reminder tapped on Mike's phone opens the app at its task, with a reply box (…/#r=REMINDER&task=TASK).
-const goToTask = id => { const t = tasks.find(x => x.id === id && live(x) && !x.shiraAt); if (t) goToRow(t.master ? "master" : "today", t.id, t.parentId); };
+const goToTask = id => { const t = tasks.find(x => x.id === id && live(x) && !x.shiraAt); if (t) goToRow(t.master ? "master" : "today", t.id); };
 let lastLinked = { rid: "", at: 0 };
 function openLinkedTask() {
   const q = new URLSearchParams(location.hash.slice(1)), rid = q.get("r"), taskId = q.get("task");

@@ -223,6 +223,7 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
 .testbar .acts{margin-top:8px}
 .nest{margin-left:12px;border-left:2px solid var(--line);padding-left:10px}
 .collapsed{display:none}
+.unsaved{position:sticky;top:0;z-index:96;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:#b02a0c;color:#fff;font-size:14px;line-height:1.4;text-align:center}.unsaved[hidden]{display:none}
 .toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:95;display:flex;align-items:center;gap:4px;width:min(420px,calc(100% - 32px));padding:6px 6px 6px 14px;border-radius:12px;background:#1a1d23;color:#fff;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .toast span{flex:1;min-width:0}
 .toast button.link{color:#ffb380;font-weight:600}
@@ -271,6 +272,7 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
 </style>
 </head>
 <body>
+<div class="unsaved" id="unsaved" role="alert" hidden>⚠ <b>Not sent yet.</b> This device can’t reach Task Quest, so Mike can’t see your latest changes and new reminders won’t go out. Keep the app open, or try another internet connection.</div>
 <main>
   <div class="card testbar" id="testBar" hidden></div>
   <div class="card topcard" id="topCard">
@@ -2069,6 +2071,8 @@ async function init() {
       if (firstR) { firstR = false; reminders.filter(r => r.sentAt && Date.now() - r.sentAt > KEEP_DAYS * DAY).forEach(r => remRef.doc(r.id).delete().catch(() => {})); }
     }, showError);
     db.collection("devices").onSnapshot(snap => { devices = docsOf(snap); }, () => {});
+    const sync = await claude.use("sync"); // a reminder stuck on this device can't go out, so say so
+    if (sync) sync.watch(stuck => { $("unsaved").hidden = !stuck; });
   }
   setupPush();
 }

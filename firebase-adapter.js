@@ -4,12 +4,26 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc,
-  onSnapshot, addDoc, getDoc, setDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  onSnapshot, addDoc, getDoc, setDoc, updateDoc, deleteDoc, waitForPendingWrites } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
 const app = initializeApp(window.FIREBASE_CONFIG);
 const auth = getAuth(app);
 const fs = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+
+// Changes are kept on the device until the server has them, which can take hours on a network that blocks Firebase.
+// sync.watch(cb) gets true when something has waited 10 seconds, and false once everything is saved. It looks only
+// after a change and once on opening (for changes left from last time), so it costs nothing while idle.
+let onUnsaved = null, checking = false, changed = false;
+async function checkSaved() {
+  if (!onUnsaved || checking) { changed = true; return; }
+  checking = true;
+  const late = setTimeout(() => onUnsaved(true), 10e3);
+  do { changed = false; await waitForPendingWrites(fs).catch(() => {}); } while (changed);
+  clearTimeout(late); checking = false; onUnsaved(false);
+}
+const sync = { watch(cb) { onUnsaved = cb; checkSaved(); } };
+const saving = write => { checkSaved(); return write; };
 
 const snapOf = s => ({ docs: s.docs.map(d => ({ id: d.id, data: () => d.data() })) });
 const db = {
@@ -17,14 +31,14 @@ const db = {
     const col = collection(fs, ...name.split("/"));
     return {
       onSnapshot: (cb, err) => onSnapshot(col, s => cb(snapOf(s)), err),
-      add: data => addDoc(col, data),
+      add: data => saving(addDoc(col, data)),
       doc(id) {
         const ref = doc(col, id);
         return {
           get: async () => { const s = await getDoc(ref); return { exists: s.exists(), data: () => s.data() }; },
-          set: data => setDoc(ref, data),
-          update: patch => updateDoc(ref, patch),
-          delete: () => deleteDoc(ref)
+          set: data => saving(setDoc(ref, data)),
+          update: patch => saving(updateDoc(ref, patch)),
+          delete: () => saving(deleteDoc(ref))
         };
       }
     };
@@ -90,5 +104,5 @@ onAuthStateChanged(auth, async user => {
   }
   gate.hidden = true;
   me = user.email.toLowerCase();
-  if (!ready) { ready = true; window.__resolveFb({ db, downloads, push, me }); }
+  if (!ready) { ready = true; window.__resolveFb({ db, downloads, push, me, sync }); }
 });

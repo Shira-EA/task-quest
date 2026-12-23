@@ -76,11 +76,12 @@ button.ghost:hover{border-color:var(--muted)}
 button.ok{background:var(--ok);color:var(--on-ok)}
 button.tick{height:24px;padding:0 8px;border-radius:6px;font-size:12px;gap:3px} /* compact Done on task rows */
 button.link{background:transparent;color:var(--muted);padding:0 8px;font-weight:500}
-button.corner{align-self:flex-start;width:28px;height:28px;padding:0;margin:-4px -4px 0 0;background:transparent;border:0;color:var(--text)}
+button.corner{align-self:flex-start;width:28px;height:28px;padding:0;background:var(--card);border-color:var(--border);color:var(--text)}
 button.corner svg{width:18px;height:18px}
-/* Every task icon: dark, then blue on a light tint when hovered; only the trash can turns red, as a warning */
-button.corner:hover{color:#e03131}
-@media (hover:hover){button.corner:hover,button.mv:hover:not(:disabled),.handle:hover{background:color-mix(in srgb,currentColor 12%,transparent);border-radius:8px}button.corner.sbadge:hover{border-radius:11px}}
+/* Every task icon sits in a white outlined box like the other buttons, so it reads as "tap me" without a mouse.
+   Hovered (or pressed, on phones): blue on a light tint; only the trash can turns red, as a warning */
+@media (hover:hover){button.corner:hover,button.mv:hover:not(:disabled),.handle:hover{--on:var(--accent);color:var(--on);background:color-mix(in srgb,var(--on) 12%,var(--card))}button.corner:hover{border-color:var(--on)}button.corner[aria-label="Trash"]:hover{--on:#e03131}}
+button.corner:active,button.mv:active:not(:disabled){--on:var(--accent);color:var(--on);background:color-mix(in srgb,var(--on) 28%,var(--card))}button.corner[aria-label="Trash"]:active{--on:#e03131}
 /* A task title you can click to edit */
 .ttl.editable,.title.editable{cursor:text}
 .ttl.editable:hover{text-decoration:underline dotted var(--muted);text-underline-offset:3px}
@@ -88,9 +89,8 @@ button.corner:hover{color:#e03131}
 .editbox input{width:100%;height:40px}
 .editbox .acts{margin-top:6px}
 .editing .row>button.corner{display:none}
-/* "→S" pill in a task's corner: send the task to Shira (the arrow makes it read as an action, not a status) */
-button.corner.sbadge{width:auto;height:22px;margin:-1px 3px 0;padding:0 6px;border-radius:11px;border:2px solid var(--text);color:var(--text);font-size:11px;font-weight:900;line-height:1;gap:1px}
-button.corner.sbadge:hover{color:var(--accent);border-color:var(--accent)}
+/* "→S" in a task's corner: send the task to Shira (the arrow makes it read as an action, not a status) */
+button.corner.sbadge{width:auto;min-width:28px;padding:0 4px;font-size:12px;font-weight:900}
 button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.75;stroke-linecap:round;stroke-linejoin:round}
 .add button{height:38px}
 .row{display:flex;align-items:center;gap:8px;padding:8px 0;flex-wrap:wrap}
@@ -103,10 +103,9 @@ button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke
 .done{color:var(--muted);text-decoration:line-through}
 .handle{align-self:flex-start;padding:2px 4px;color:var(--text);font-weight:900;touch-action:none;cursor:grab;user-select:none;line-height:1.3}
 /* Reorder column: ▲ above the drag dots, ▼ below */
-.mover{display:flex;flex-direction:column;align-items:center;align-self:flex-start;margin:-4px 0 0 -6px}
+.mover{display:flex;flex-direction:column;align-items:center;align-self:flex-start;margin-left:-4px;background:var(--card);border:1px solid var(--border);border-radius:7px}
 .mover .handle{align-self:center;padding:0 4px;line-height:1.1}
 button.mv{width:26px;height:20px;padding:0;background:transparent;border:0;border-radius:6px;color:var(--text);font-size:12px}
-button.mv:hover:not(:disabled){color:var(--accent)}@media (hover:hover){.handle:hover{color:var(--accent)}}
 button.mv:disabled{opacity:.25;cursor:default}
 @media (pointer:coarse){button.mv{width:30px;height:24px}}
 .dragging{opacity:.4}
@@ -155,14 +154,12 @@ body.picking main button:not(.tab):hover,body.picking main .row-wrap:hover,body.
 @keyframes flashrow{0%,40%{box-shadow:0 0 0 3px var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--bg))}100%{box-shadow:none}}
 .modal-card p{white-space:pre-line}
 /* Ask Mike: notes and replies under each question */
-button.qcorner{width:auto;min-width:28px;padding:0 4px;margin-right:0;gap:3px}
-button.qcorner:hover{color:var(--accent)}
-.cstack{display:flex;flex-direction:column;align-items:center;align-self:flex-start;gap:0;margin:-4px -4px 0 0}.cstack button.corner{margin:0}
-.cstack button.rcorner{height:24px}.cstack button.rcorner.has{padding:0 5px}.cstack button.rcorner.has svg{width:16px;height:16px}
+button.qcorner{width:auto;min-width:28px;padding:0 4px;gap:3px}
+.cstack{display:flex;flex-direction:column;align-items:flex-end;align-self:flex-start;gap:4px}.cstack button.corner{align-self:auto}
 .editing .row>.cstack{display:none}
 .tipcompose .linkbtn{justify-self:start;padding:0;font-size:14px}
-button.qcorner.has{padding:0 7px;border-radius:11px;font-size:12px;font-weight:700;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 40%,var(--card))}
-@media (hover:hover){button.qcorner.has:hover{background:color-mix(in srgb,var(--accent) 24%,var(--card));border-radius:11px}}
+button.qcorner.has{font-size:12px;font-weight:700;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 40%,var(--card))}
+@media (hover:hover){button.qcorner.has:hover{background:color-mix(in srgb,var(--accent) 24%,var(--card))}}
 .qgroup-head{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin:12px 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .qgroup-head:first-child{margin-top:0}
 .qgroup-head .flag{text-transform:none;letter-spacing:0;font-weight:600;color:#c2410c}
@@ -359,6 +356,7 @@ const ICONS = {
 const icon = name => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICONS[name]; return s; };
 // Fill a button with an optional icon and an optional text label.
 const fill = (b, name, text) => { b.replaceChildren(...(name ? [icon(name)] : []), ...(text ? [el("span", text)] : [])); return b; };
+document.addEventListener("touchstart", () => {}, { passive: true }); // iPhones show a button's pressed look only when the page listens for touches
 const catOf = t => t.cat || "focus";
 
 // ---- Task predicates ----

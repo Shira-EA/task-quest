@@ -125,7 +125,7 @@ export function open(art, idle, onClose) {
   function panel(title, text, buttons) {
     box.querySelector(".gpanel")?.remove();
     if (!title) return;
-    const p = el("div", "", "gpanel"); p.append(el("h2", title), el("p", text));
+    const p = el("div", "", "gpanel"); p.append(el("h2", title)); if (text) p.append(el("p", text));
     const quiet = el("div", "", "gquiet"); // the text-only choices share one row
     buttons.forEach(([label, cls, fn]) => { const b = el("button", label, cls); b.onclick = fn; (cls === "link" ? quiet : p).append(b); });
     p.append(quiet); box.append(p); box.append(x); // the × stays on top
@@ -168,6 +168,5 @@ export function open(art, idle, onClose) {
   // The waiting picture: a few rocks above an astronaut, standing still.
   size(); reset(); hero.y = H - 40;
   rocks = [[.18, .14, BIG], [.8, .1, SMALL], [.62, .24, SMALL], [.88, .3, BIG]].map(([a, b, s]) => ({ s, x: a * W, y: b * H })); draw();
-  panel("Space Break", (idle ? "All quiet here. " : "") + "Blast some space rocks?\n" + (phone ? "Slide your finger to fly." : "Move with the mouse or the ← → keys.") + " The blaster fires by itself. Gold gifts triple it, blue gifts are a shield.",
-    [[phone ? "Play" : "Play (Space)", "ok", play], back, ...(idle ? [["Not today", "link", () => close(true)]] : [])]);
+  panel("Space Break", "", [["Play", "ok", play], back, ...(idle ? [["Not today", "link", () => close(true)]] : [])]);
 }

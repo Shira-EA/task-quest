@@ -15,10 +15,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
-:root{--bg:#eef4fb;--card:#fff;--text:#1a1d23;--title:#0d0f13;--muted:#5a6573;--accent:#1c7ed6;--line:#dde6f0;--border:#c9d4e1;--ok:#e8590c;--on-ok:#fff;
+:root{--bg:#eef4fb;--card:#fff;--text:#1a1d23;--title:#0d0f13;--muted:#5a6573;--accent:#1971c2;--on-accent:#fff;--bad:#c92a2a;--line:#dde6f0;--border:#c9d4e1;--ok:#cc4a06;--on-ok:#fff;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151c;--card:#19202a;--text:#eceef2;--title:#fff;--muted:#a3adba;--line:#263040;--border:#34404f;--accent:#3d94e6;--ok:#ff8a3d;--on-ok:#1f0d00;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#10151c;--card:#19202a;--text:#eceef2;--title:#fff;--muted:#a3adba;--line:#263040;--border:#34404f;--accent:#3d94e6;--ok:#ff8a3d;--on-ok:#1f0d00;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151c;--card:#19202a;--text:#eceef2;--title:#fff;--muted:#a3adba;--line:#263040;--border:#34404f;--accent:#3d94e6;--on-accent:#04121f;--bad:#ff8787;--ok:#ff8a3d;--on-ok:#1f0d00;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10151c;--card:#19202a;--text:#eceef2;--title:#fff;--muted:#a3adba;--line:#263040;--border:#34404f;--accent:#3d94e6;--on-accent:#04121f;--bad:#ff8787;--ok:#ff8a3d;--on-ok:#1f0d00;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 [hidden]{display:none!important} /* hidden always wins over a display rule (the empty Ask-Mike notice showed as a blue box) */
@@ -44,8 +44,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .fuel>div{height:100%;background:linear-gradient(90deg,#ff8a3d,#ffd43b);transition:width .6s}
 .fuel::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 22px,var(--card) 22px 24px)}
 .fuel span{position:absolute;left:4px;top:50%;z-index:1;transform:translateY(-50%);padding:0 6px;border-radius:6px;line-height:14px;font-size:12px;font-weight:600;color:var(--text);background:color-mix(in srgb,var(--card) 88%,transparent)} /* a small pill keeps the label readable over the fill and the ticks, light or dark */
-.pad{flex:none;display:flex;flex-direction:column;align-items:center}
-.pad svg{display:block}
+.pad{flex:none;display:flex;flex-direction:column;align-items:center;cursor:pointer}
+.pad svg{display:block}@media (hover:hover){.pad:hover svg{transform:translateY(-3px)}}
 .pad::after{content:"";width:40px;height:4px;margin-top:1px;border-radius:2px;background:var(--muted)}
 .pad.ready svg{animation:rumble .15s linear infinite}
 .pad.launched svg{visibility:hidden}
@@ -70,18 +70,27 @@ main{position:relative;z-index:1}
 input{flex:1;min-width:0;height:44px;padding:0 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:16px}
 input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
 /* Buttons: one height, one radius. Default = filled accent; .ghost = outlined; .ok = filled action color (Done); .link = text; .corner = icon in a card's corner */
-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 10px;border:1px solid transparent;border-radius:7px;background:var(--accent);color:#fff;font:inherit;font-size:13px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 10px;border:1px solid transparent;border-radius:7px;background:var(--accent);color:var(--on-accent);font:inherit;font-size:13px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer}
 button.ghost{background:var(--card);color:var(--text);border-color:var(--border)}
-button.ghost:hover{border-color:var(--muted)}
 button.ok{background:var(--ok);color:var(--on-ok)}
 button.tick{height:24px;padding:0 8px;border-radius:6px;font-size:12px;gap:3px} /* compact Done on task rows */
 button.link{background:transparent;color:var(--muted);padding:0 8px;font-weight:500}
+/* Hovered: filled buttons shift toward the text color (darker; lighter in dark mode), light ones turn blue on a light tint (the same as the task icons), text ones turn blue. Pressed on phones: a quick dim */
+@media (hover:hover){button:hover{background:color-mix(in srgb,var(--accent) 80%,var(--text))}button.ok:hover{background:color-mix(in srgb,var(--ok) 80%,var(--text))}
+button.ghost:hover,button.tab:not(.on):hover,button.pill:hover{color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--card));border-color:var(--accent)}
+button.link:hover{background:transparent;color:var(--accent)}summary:hover{color:var(--accent)}}
+button:active{filter:brightness(.9)}
 button.corner{align-self:flex-start;width:28px;height:28px;padding:0;background:var(--card);border-color:var(--border);color:var(--text)}
 button.corner svg{width:18px;height:18px}
 /* Every task icon sits in a white outlined box like the other buttons, so it reads as "tap me" without a mouse.
    Hovered (or pressed, on phones): blue on a light tint; only the trash can turns red, as a warning */
 @media (hover:hover){button.corner:hover,button.mv:hover:not(:disabled),.handle:hover{--on:var(--accent);color:var(--on);background:color-mix(in srgb,var(--on) 12%,var(--card))}button.corner:hover{border-color:var(--on)}button.corner[aria-label="Trash"]:hover{--on:#e03131}}
 button.corner:active,button.mv:active:not(:disabled){--on:var(--accent);color:var(--on);background:color-mix(in srgb,var(--on) 28%,var(--card))}button.corner[aria-label="Trash"]:active{--on:#e03131}
+/* Phones: the area that reacts to a thumb is bigger than the button looks (it never reaches the next button) */
+@media (pointer:coarse){button.corner,button.mv,button.tick,.qnote button{position:relative}
+button.corner::after,button.mv::after,button.tick::after,.qnote button::after{content:"";position:absolute;inset:-8px -4px -4px}
+button.tick::after{inset:-4px -8px -8px -4px}.cstack button.corner:first-child::after{inset:-8px -8px -4px -4px}.cstack button.corner:last-child:not(:first-child)::after{inset:-4px -8px -4px -4px}
+.mover button.mv:first-child::after{inset:-8px -4px 0 -8px}.mover button.mv:last-child::after{inset:0 -4px -8px -8px}.qnote button::after{inset:-8px}}
 /* A task title you can click to edit */
 .ttl.editable,.title.editable{cursor:text}
 .ttl.editable:hover{text-decoration:underline dotted var(--muted);text-underline-offset:3px}
@@ -92,7 +101,7 @@ button.corner:active,button.mv:active:not(:disabled){--on:var(--accent);color:va
 /* "→S" in a task's corner: send the task to Shira (the arrow makes it read as an action, not a status) */
 button.corner.sbadge{width:auto;min-width:28px;padding:0 4px;font-size:12px;font-weight:900}
 button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.75;stroke-linecap:round;stroke-linejoin:round}
-.add button{height:38px}
+.add button{height:44px;border-radius:10px} /* as tall as the box beside it */
 .row{display:flex;align-items:center;gap:8px;padding:8px 0;flex-wrap:wrap}
 .grow{flex:1;min-width:140px}
 .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -130,13 +139,13 @@ a.inlink{display:inline-block;margin:0 2px;padding:0 7px;border-radius:10px;bord
 a.inlink:hover{background:color-mix(in srgb,var(--accent) 16%,var(--card))}
 /* Tips: a bubble pointing at one button or spot, written by a teammate; "Got it" hides it for that person */
 .tipfoot,.backupfoot{text-align:center;margin:0 0 12px}
-.tipbubble{position:absolute;z-index:60;max-width:280px;padding:12px 12px 10px;border-radius:12px;background:#1c7ed6;color:#fff;font-size:14px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.2)}
-.tipbubble::before{content:"";position:absolute;left:var(--ax,24px);width:12px;height:12px;background:#1c7ed6;transform:rotate(45deg)}
+.tipbubble{position:absolute;z-index:60;max-width:280px;padding:12px 12px 10px;border-radius:12px;background:#1971c2;color:#fff;font-size:14px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.tipbubble::before{content:"";position:absolute;left:var(--ax,24px);width:12px;height:12px;background:#1971c2;transform:rotate(45deg)}
 .tipbubble.below::before{top:-6px}
 .tipbubble.above::before{bottom:-6px}
 .tipbubble .who{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.8;margin-bottom:2px}
 .tipbubble .acts{margin-top:8px;justify-content:flex-end}
-.tipbubble button{background:#fff;color:#1c7ed6;border:0}
+.tipbubble button{background:#fff;color:#1971c2;border:0}
 .tiptarget{box-shadow:0 0 0 3px #1c7ed6 !important;border-radius:8px;animation:tippulse 1.6s ease-in-out infinite}
 @keyframes tippulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,#1c7ed6 35%,transparent) !important}}
 body.picking main button:not(.tab):hover,body.picking main .row-wrap:hover,body.picking main [id]:not(.tab):hover{outline:2px dashed var(--ok);outline-offset:2px;cursor:crosshair}
@@ -155,10 +164,10 @@ body.picking main button:not(.tab):hover,body.picking main .row-wrap:hover,body.
 .modal-card p{white-space:pre-line}
 /* Ask Mike: notes and replies under each question */
 button.qcorner{width:auto;min-width:28px;padding:0 4px;gap:3px}
-.cstack{display:flex;flex-direction:column;align-items:flex-end;align-self:flex-start;gap:4px}.cstack button.corner{align-self:auto}
+.cstack{display:flex;flex-direction:column;align-items:flex-end;align-self:flex-start;gap:4px}@media (pointer:coarse){.cstack{gap:8px}}.cstack button.corner{align-self:auto}
 .editing .row>.cstack{display:none}
 .tipcompose .linkbtn{justify-self:start;padding:0;font-size:14px}
-button.qcorner.has{font-size:12px;font-weight:700;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 40%,var(--card))}
+button.qcorner.has{font-size:12px;font-weight:700;color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 40%,var(--card))}
 @media (hover:hover){button.qcorner.has:hover{background:color-mix(in srgb,var(--accent) 24%,var(--card))}}
 .qgroup-head{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin:12px 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .qgroup-head:first-child{margin-top:0}
@@ -189,19 +198,17 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
 .tabs{display:flex;gap:6px;margin-bottom:12px;align-items:center;overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tab{background:var(--card);color:var(--muted);border-color:var(--line);padding:0 9px;gap:5px;flex:none}
-.tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tab.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e03131;color:#fff;font-size:12px;line-height:18px;text-align:center}
 .cats{display:flex;gap:8px;margin-top:8px}
 .cats button{flex:1;min-width:0;height:34px;padding:0 10px}
 .addcard{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
 .addcard input{background:var(--card)}
-.cat{background:color-mix(in srgb,var(--accent) 12%,var(--card));color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,var(--card));transition:background .15s,color .15s}
-.cat:hover{background:var(--accent);color:#fff}
+.cat{background:color-mix(in srgb,var(--accent) 6%,var(--card));color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,var(--card));transition:background .15s,color .15s}
+.cat:hover{background:var(--accent);color:var(--on-accent)}
 .cat:active{transform:none;box-shadow:none}
 .sec-list>.row-wrap{border:0;border-left:2px solid color-mix(in srgb,var(--accent) 75%,var(--card));background:var(--bg);border-radius:8px;padding:0 10px;margin-bottom:8px}
-/* Age tag on master-list tasks open a week or more; red after 30 days */
-.age{flex:none;height:20px;line-height:18px;padding:0 7px;margin-right:auto;border:1px solid var(--line);border-radius:10px;font-size:12px;color:var(--muted)}
-.age.old{color:#e03131;border-color:color-mix(in srgb,#e03131 40%,var(--card))}
+.subline .old{color:var(--bad)}
 /* Master list: slightly tighter inside each task */
 .sec-list[data-master="1"] .row{padding:6px 0;row-gap:4px}
 .sec-list[data-master="1"] .subline{margin-top:2px}
@@ -278,7 +285,7 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
   <div class="card topcard" id="topCard">
     <div class="head"><h1>Task Quest</h1><div class="headacts"><button class="ghost" id="remindBtn" hidden></button><button class="ghost" id="printBtn"></button></div></div>
   </div>
-  <div class="launch" id="launchBar"><div class="fuel"><div id="xpbar" style="width:0"></div><span id="fuelLabel"></span></div><div class="pad" id="pad" aria-hidden="true"></div></div>
+  <div class="launch" id="launchBar"><div class="fuel"><div id="xpbar" style="width:0"></div><span id="fuelLabel"></span></div><div class="pad" id="pad" role="button" tabindex="0" title="Play Space Break" aria-label="Play Space Break"></div></div>
   <div class="tabs">
     <button class="tab on" id="tabToday"></button>
     <button class="tab" id="tabMaster"></button>
@@ -290,12 +297,12 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
     <div id="askNotice" class="asknotice" hidden></div>
     <div id="banner" class="banner" hidden></div>
     <div class="card addcard" id="todayAdd"></div>
+    <div id="lists"></div>
     <div class="stats">
       <div class="stat"><b id="today">0</b><span class="muted">Today</span></div>
       <div class="stat"><b id="best">0</b><span class="muted">Record day</span></div>
       <div class="stat"><b id="streak">0</b><span class="muted">Day streak</span></div>
     </div>
-    <div id="lists"></div>
     <details class="card"><summary id="doneSum">Completed</summary><div id="done"></div></details>
   </div>
   <div id="masterView" class="off">
@@ -369,9 +376,10 @@ const rankData = (t, r) => t.master ? { morder: -r } : { order: r };
 const startOf = t => t.movedAt ?? t.createdAt;
 const promptDue = (t, now) => onList(t, false) && now - Math.max(t.keptAt || 0, startOf(t)) >= ASK_DAYS * DAY;
 
+const daysOld = t => Math.round((startOfDay(Date.now()) - startOfDay(t.createdAt)) / DAY);
 function formatAdded(t) {
-  const d = Math.round((startOfDay(Date.now()) - startOfDay(t.createdAt)) / DAY);
-  let s = "Added " + fmtDate(t.createdAt) + " · " + (d <= 0 ? "today" : d + (d === 1 ? " day ago" : " days ago"));
+  const d = daysOld(t);
+  let s = fmtDate(t.createdAt) + " · " + (d <= 0 ? "today" : d + (d === 1 ? " day ago" : " days ago"));
   if (t.done) s += " · done " + fmtDate(t.doneAt);
   return s;
 }
@@ -616,6 +624,7 @@ const crewBg = (() => {
     requestAnimationFrame(frame);
     if (now - lastDraw < 80) return;
     lastDraw = now;
+    if (document.querySelector(".game")) return; // the game covers them
     ctx.clearRect(0, 0, W, H);
     const f = stillMotion() ? 0 : Math.floor(now / 400) % 2;
     peekers.forEach((p, i) => {
@@ -873,7 +882,8 @@ function arrange(order, items) {
   const lo = prev ? rank(prev) : next ? rank(next) - span : rank(items[0]), hi = next ? rank(next) : lo + span;
   const at = items.map((_, k) => lo + (hi - lo) * (k + 1) / (items.length + 1));
   if ([lo, ...at, hi].every((r, k, all) => !k || all[k - 1] < r)) items.forEach((x, k) => update(x, rankData(x, at[k])));
-  else { const base = Math.min(...order.map(rank)); order.forEach((x, k) => update(x, rankData(x, base + k * 1000))); } // no room: space the list out once
+  else { const base = Math.min(...order.map(rank)); order.forEach((x, k) => update(x, rankData(x, base + k * 1000))); return order; } // no room: space the list out once
+  return items; // the tasks that moved
 }
 
 // ---- Task actions (persistence only) ----
@@ -926,10 +936,12 @@ function addTask(input, { cat, master = false, parent = null } = {}, force = fal
 }
 function completeTask(t, button) {
   const now = Date.now(), r = completion(t, now), kids = children(t), order = topTasks(!!t.master, catOf(t)), i = order.findIndex(x => x.id === t.id);
-  if (kids.length && i >= 0) { order.splice(i, 1, ...kids); arrange(order, kids); } // its follow-ups take its place in the list
+  let moved = [];
+  if (kids.length && i >= 0) { order.splice(i, 1, ...kids); moved = arrange(order, kids); } // its follow-ups take its place in the list
   update(t, { done: true, doneAt: now });
   showXpFloat(button, r.xp, r.step);
-  if (r.levelUp) drawReward(r.levelUp);
+  if (r.levelUp) drawReward(r.levelUp); // the celebration fills the screen, so no Undo then (Completed has Reopen)
+  else toast("Marked as done", [["Undo", "", () => { update(t, { done: false, doneAt: null }); moved.forEach(x => update(x, rankData(x, rank(x)))); }]]); // `moved` still holds the old positions
 }
 // Reopening restarts the 7-day clock; XP is derived, so it is taken back automatically.
 const reopenTask = t => update(t, { done: false, doneAt: null, movedAt: Date.now() });
@@ -971,6 +983,10 @@ function moveToMaster(t) {
   s.n++; store.set(s);
   toast("Moved to master list", [["Undo", "", () => moved.forEach(x => update(x, { master: false }))],
     ...(s.n > 4 ? [["Don’t show again", "dim", () => store.set({ ...store.get(), off: true })]] : [])]);
+}
+function binTask(t) {
+  trashTask(t);
+  toast("Moved to trash", [["Undo", "", () => { const x = tasks.find(y => y.id === t.id); if (x && x.trashedAt) reviveTask(x); }]]);
 }
 let toastTimer;
 function toast(text, actions) {
@@ -1033,9 +1049,13 @@ function renderRewards() {
   if (!rewards.length) { const b = el("button", "Add starter ideas"); b.onclick = addStarters; list.append(el("div", "No rewards yet. ", "muted"), b); }
   rewards.slice().sort((a, b) => a.createdAt - b.createdAt).forEach(r => {
     const row = el("div", "", "row"), inp = el("input");
-    inp.defaultValue = r.text; inp.maxLength = 120; // a saved text, so it doesn't count as typing (see the updates script) inp.setAttribute("autocapitalize", "sentences");
+    inp.defaultValue = r.text; inp.maxLength = 120; inp.setAttribute("autocapitalize", "sentences"); // defaultValue: a saved text doesn't count as typing (see the updates script)
     inp.onchange = () => { const v = inp.value.trim(); if (v) rewardsRef.doc(r.id).update({ text: cap(v) }).catch(showError); };
-    const del = el("button", "Delete", "link"); del.onclick = () => rewardsRef.doc(r.id).delete().catch(showError);
+    const del = el("button", "Delete", "link"); del.onclick = () => {
+      const { id, ...data } = r;
+      rewardsRef.doc(id).delete().catch(showError);
+      toast("Reward idea deleted", [["Undo", "", () => rewardsRef.doc(id).set(data).catch(showError)]]);
+    };
     row.append(inp, del); list.append(row);
   });
 }
@@ -1373,7 +1393,10 @@ function noteLines(item, save) {
   return (item.notes || []).map((n, i) => {
     const line = el("div", "", "qnote"), del = el("button", "×", "link");
     del.title = "Delete note"; del.setAttribute("aria-label", "Delete note");
-    del.onclick = e => { e.stopPropagation(); save((item.notes || []).filter((_, k) => k !== i)); };
+    del.onclick = e => {
+      e.stopPropagation(); save((item.notes || []).filter((_, k) => k !== i));
+      toast("Note deleted", [["Undo", "", () => { const x = [...questions, ...shira].find(y => y.id === item.id), notes = [...((x && x.notes) || [])]; notes.splice(i, 0, n); save(notes); }]]);
+    };
     const txt = el("span", "", "grow"); txt.append(linkify(n.text));
     line.append(txt, el("span", fmtDate(n.at), "when"), del);
     return line;
@@ -1687,7 +1710,7 @@ function reminderList() {
   return list;
 }
 // A reminder tapped on Mike's phone opens the app at its task, with a reply box (…/#r=REMINDER&task=TASK).
-const goToTask = id => { const t = tasks.find(x => x.id === id && live(x) && !x.shiraAt); if (t) goToRow(t.master ? "master" : "today", t.id); };
+const goToTask = id => { document.querySelector(".game .gx")?.click(); const t = tasks.find(x => x.id === id && live(x) && !x.shiraAt); if (t) goToRow(t.master ? "master" : "today", t.id); };
 let lastLinked = { rid: "", at: 0 };
 function openLinkedTask() {
   const q = new URLSearchParams(location.hash.slice(1)), rid = q.get("r"), taskId = q.get("task");
@@ -1794,7 +1817,7 @@ function setTab(name) {
   if (name === "ask") markAskSeen();
   document.body.classList.toggle("on-tft", name === "today");
   $("launchBar").classList.toggle("stuck", name === "today" && $("topCard").getBoundingClientRect().bottom < 0);
-  $("trashSum").parentElement.hidden = name === "ask" || name === "shira"; // these tabs have their own trash
+  $("trashSum").parentElement.hidden = !["today", "master"].includes(name); // the task trash; Ask Mike and For Shira have their own
   TABS.forEach(n => {
     $(n + "View").classList.toggle("off", n !== name);
     $("tab" + cap(n)).classList.toggle("on", n === name);
@@ -1807,17 +1830,17 @@ function setTab(name) {
 const BUTTONS = {
   followUp: { label: "Add follow-up", cls: "ghost", tip: "Add a follow-up", run: toggleFollowUp },
   toMaster: { label: "→ Master", cls: "ghost", tip: "Send to master list", run: moveToMaster, top: true },
-  trash:    { icon: "trash", cls: "corner", tip: "Trash", run: trashTask },
+  trash:    { icon: "trash", cls: "corner", tip: "Trash", run: binTask },
   handoff:  { label: "→S", cls: "corner sbadge", tip: "Send to Shira", run: handToShira },
   done:     { label: () => "✓ +" + nextXp, cls: "ok tick", tip: () => "Done, +" + nextXp + " XP", run: completeTask },
-  toToday:  { label: "Send to TFT", cls: "ghost", run: sendToToday, top: true },
+  toToday:  { label: "→ TFT", cls: "ghost", tip: "Send to TFT", run: sendToToday, top: true },
   reopen:   { label: "Reopen", cls: "ghost", run: reopenTask },
   revive:   { label: "Revive", cls: "ghost", run: reviveTask }
 };
 // What each list shows: its buttons, an optional corner button, whether rows can be dragged, whether follow-ups nest.
 const MODES = {
   open:   { buttons: ["followUp", "toMaster", "done"], corner: "trash", edit: true, drag: true, nest: true },
-  master: { buttons: ["followUp", "toToday"], corner: "trash", edit: true, drag: true, nest: true, age: true },
+  master: { buttons: ["followUp", "toToday"], corner: "trash", edit: true, drag: true, nest: true },
   done:   { buttons: ["followUp", "reopen"] },
   trash:  { buttons: ["revive"] }
 };
@@ -1835,11 +1858,9 @@ function taskText(t, mode, nested) {
   const ttl = el("div", cap(t.title), mode === "done" ? "ttl done" : "ttl title"); ttl.dataset.full = cap(t.title);
   if (hasLink(t.title)) { ttl.replaceChildren(linkify(cap(t.title))); ttl.dataset.rich = "1"; } // links: keep the nodes, no splitting
   const parent = !nested && tasks.find(p => p.id === t.parentId);
-  const bits = [];
-  if (parent) bits.push("↳ follow-up to " + cap(parent.title));
-  bits.push(mode === "trash" ? "Deletes in " + Math.max(0, Math.ceil(KEEP_DAYS - (Date.now() - t.trashedAt) / DAY)) + " days" : formatAdded(t));
+  const when = el("span", mode === "trash" ? "Deletes in " + Math.max(0, Math.ceil(KEEP_DAYS - (Date.now() - t.trashedAt) / DAY)) + " days" : formatAdded(t), mode === "master" && daysOld(t) >= 30 ? "old" : ""); // red on the Master list after 30 days
   const sub = el("div", "", "subline");
-  sub.append(el("span", "", "rest"), document.createTextNode(bits.join(" · ")));
+  sub.append(el("span", "", "rest"), parent ? "↳ follow-up to " + cap(parent.title) + " · " : "", when);
   left.append(ttl, sub);
   left.onclick = () => left.classList.toggle("full");
   // Click a task's title to edit it in place (TFT and Master list); clicking elsewhere still shows more/less.
@@ -1878,10 +1899,6 @@ function taskRow(t, mode, nested) {
     row.append(col);
   }
   cfg.buttons.map(k => BUTTONS[k]).filter(s => !(s.top && nested)).forEach(s => acts.append(button(s, t)));
-  if (cfg.age) {
-    const d = ageDays(t);
-    if (d >= ASK_DAYS) { const a = el("span", d + "d", "age" + (d >= 30 ? " old" : "")); a.title = "Open " + d + " days"; acts.prepend(a); }
-  }
   row.append(taskText(t, mode, nested));
   if (cfg.edit && !nested) row.append(button(BUTTONS.handoff, t));
   if (mode === "open" || mode === "master") { // ❓ in the corner: add a question about this task (it lives in Ask Mike)
@@ -2149,6 +2166,35 @@ document.addEventListener("click", e => {
   followUpFor = askFor = editFor = noteFor = sNoteFor = itemEdit = null;
   render();
 });
+// ---- Space Break (game.js): a small game, offered after a few quiet minutes or by tapping the rocket at the top ----
+// Only a still invitation appears; the game runs once someone presses Play. No timer while the app is in the background.
+const IDLE_MS = 3 * 60e3, NO_GAME = "tq.noGame";
+let lastTouch = Date.now(), idleTimer;
+["pointerdown", "pointermove", "keydown", "wheel", "scroll"].forEach(n => addEventListener(n, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
+const notToday = () => { try { return localStorage.getItem(NO_GAME) === new Date().toDateString(); } catch { return false; } };
+// Never on top of something: a pop-up, a tip, a celebration, an open box, unsent changes or half-typed words.
+const quiet = () => lastLevel !== null && Date.now() - lastTouch >= IDLE_MS && !document.hidden && !notToday() && $("unsaved").hidden && !openBoxes().replace(/\|/g, "")
+  && !document.querySelector(".modal, .blast, .countdown, .tipbubble, .pickbar, .toast, #gate:not([hidden])") && !typing();
+function watchIdle() {
+  clearTimeout(idleTimer);
+  if (document.hidden) return;
+  if (quiet()) return offerGame(true); // watching goes on once it's closed
+  idleTimer = setTimeout(watchIdle, Math.max(lastTouch + IDLE_MS - Date.now(), 30e3));
+}
+async function offerGame(idle) {
+  try {
+    const game = await import("./game.js");
+    if (idle && !quiet()) return watchIdle(); // someone came back meanwhile
+    game.open({ el, pix, ASTRO, CRATE, OUTLINE, trim: trimOf(0) }, idle, off => {
+      if (off) try { localStorage.setItem(NO_GAME, new Date().toDateString()); } catch {}
+      lastTouch = Date.now(); watchIdle(); showTip();
+    });
+  } catch { if (idle) idleTimer = setTimeout(watchIdle, IDLE_MS); } // offline and not saved yet: just no game
+}
+$("pad").onclick = () => { if (!document.querySelector(".modal, .blast")) offerGame(false); };
+$("pad").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("pad").onclick(); } };
+document.addEventListener("visibilitychange", () => { lastTouch = Date.now(); watchIdle(); });
+watchIdle();
 init();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitles);
 </script>
@@ -2156,7 +2202,9 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitles)
 // Installable app: offline support and "Add to Home Screen".
 // Updates arrive by themselves: each time someone comes back to the app, and every 5 minutes while it's on screen, it
 // asks for a newer sw.js (one tiny request, none while it's in the background),
-// and when a new version takes over, the page reloads, waiting if someone is typing. Sign-in and data survive a reload.
+// and when a new version takes over, the page reloads, waiting if someone is typing or playing. Sign-in and data survive a reload.
+// Typing = any text box on the page has unsaved words in it (saved reward ideas don't count, nor does an empty box with the cursor).
+const typing = () => [...document.querySelectorAll("input:not([type]),input[type=text],input[type=search],textarea")].some(i => i.value.trim() !== i.defaultValue.trim());
 if ("serviceWorker" in navigator) addEventListener("load", () => {
   const sw = navigator.serviceWorker, hadOne = !!sw.controller;
   sw.register("sw.js").then(reg => {
@@ -2167,9 +2215,7 @@ if ("serviceWorker" in navigator) addEventListener("load", () => {
   }).catch(() => {});
   if (!hadOne) return; // first install: nothing old to replace
   let reloading = false;
-  // Typing = any text box on the page has unsaved words in it (saved reward ideas don't count, nor does an empty box with the cursor).
-  const typing = () => [...document.querySelectorAll("input:not([type]),input[type=text],input[type=search],textarea")].some(i => i.value.trim() !== i.defaultValue.trim());
-  const reload = () => { if (reloading || (!document.hidden && typing())) return; reloading = true; location.reload(); };
+  const reload = () => { if (reloading || (!document.hidden && (typing() || document.querySelector(".game.on")))) return; reloading = true; location.reload(); };
   sw.addEventListener("controllerchange", () => {
     reload();
     setInterval(reload, 2000); // still typing: try again every 2 seconds until the box is empty or left (runs only right after an update)

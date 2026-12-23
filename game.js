@@ -1,0 +1,144 @@
+// Space Break: a small game for quiet moments, made from the app's own pixel art (offered by index.html, see "Space Break" there).
+// An astronaut blasts falling space rocks. Nothing here touches tasks, XP or rewards: only the best score is saved, on this device.
+// Easy on the battery: a still picture until someone presses Play, and it stops when it's over, paused or in the background.
+const ROCK = ["..oooo..", ".ohhooo.", "ohhooogo", "ooooogoo", "oogooooo", "ooooohoo", ".ogoooo.", "..oooo.."];
+const BEST = "tq.spaceBreak";
+const CSS = `.game .gbox{position:relative;width:min(340px,100%);height:min(430px,100%);overflow:hidden;border-radius:14px;background:#0b1026;color:#fff}
+.game.on .gbox{width:min(460px,100%);height:min(680px,100%)}
+@media (max-width:640px){.game.on{padding:0}.game.on .gbox{width:100%;height:100%;border-radius:0}}
+.game canvas{display:block;width:100%;height:100%;touch-action:none}
+.gpanel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;background:rgba(11,16,38,.72)}
+.gpanel h2{margin:0;font-size:26px;font-weight:800;color:#ffd43b}.gpanel p{margin:0;max-width:270px;font-size:15px;white-space:pre-line}
+.gpanel button{height:44px;padding:0 20px;font-size:15px}.gpanel button.link,.gpanel button.link:hover{height:36px;color:#c5d0e6;background:transparent}.gpanel button.link:hover{text-decoration:underline}
+.game .gx{position:absolute;right:8px;top:calc(8px + env(safe-area-inset-top,0px));width:44px;height:44px;padding:0;font-size:22px;background:transparent;color:#c5d0e6}`;
+
+// art: { el, pix, ASTRO, CRATE, OUTLINE, trim } from the app. idle: offered by itself (adds "Not today"). onClose(notToday)
+export function open(art, idle, onClose) {
+  if (document.querySelector(".game")) return;
+  const { el } = art, phone = matchMedia("(pointer:coarse)").matches;
+  if (!document.getElementById("gameCss")) { const s = el("style", CSS); s.id = "gameCss"; document.head.append(s); }
+  const m = el("div", "", "modal game"), box = el("div", "", "gbox"), cv = el("canvas"), x = el("button", "×", "gx");
+  m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", "Space Break game");
+  x.setAttribute("aria-label", "Close the game"); x.onclick = () => close();
+  box.append(cv, x); m.append(box); document.body.append(m);
+  const ctx = cv.getContext("2d");
+  // Each sprite is drawn once and then copied, which is much lighter than redrawing every pixel.
+  const sprite = (rows, S, outline, colors) => {
+    const c = el("canvas"), d = 2; c.width = (rows[0].length * S + 2) * d; c.height = (rows.length * S + 2) * d;
+    const k = c.getContext("2d"); k.scale(d, d); art.pix(k, rows, 1, 1, S, outline, colors);
+    return { c, w: c.width / d, h: c.height / d };
+  };
+  const HERO = sprite(art.ASTRO, 4, art.OUTLINE, art.trim), BIG = sprite(ROCK, 6), SMALL = sprite(ROCK, 4), GIFT = sprite(art.CRATE, 4);
+  const put = (s, X, Y) => ctx.drawImage(s.c, Math.round(X - s.w / 2), Math.round(Y - s.h / 2), s.w, s.h); // X, Y = its middle
+  let W, H, state = "ready", raf = 0, last = 0, endedAt = 0;
+  let hero, want, keys, shots, rocks, gifts, bits, stars, score, time, nextRock, nextShot, nextGift, tripleTill;
+
+  function reset() {
+    hero = { x: W / 2, y: H - 70 }; want = null; keys = { l: false, r: false };
+    shots = []; rocks = []; gifts = []; bits = [];
+    score = time = nextShot = tripleTill = 0; nextRock = .6; nextGift = 12;
+  }
+  function size() {
+    const d = Math.min(2, devicePixelRatio || 1); W = box.clientWidth; H = box.clientHeight;
+    cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+    stars = Array.from({ length: 50 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: Math.random() < .2 ? 3 : 2 }));
+    if (hero) { hero.y = H - 70; hero.x = Math.min(W - 20, hero.x); }
+  }
+  const hits = (a, aw, ah, b, bw, bh) => Math.abs(a.x - b.x) < (aw + bw) / 2 && Math.abs(a.y - b.y) < (ah + bh) / 2;
+
+  function step(dt) {
+    time += dt;
+    const speed = 90 + Math.min(time * 2.2, 210), dir = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
+    if (dir) { hero.x += dir * 360 * dt; want = null; }
+    else if (want !== null) { const go = want - hero.x, most = 900 * dt; hero.x += Math.max(-most, Math.min(most, go)); }
+    hero.x = Math.max(20, Math.min(W - 20, hero.x));
+    if ((nextShot -= dt) <= 0) { nextShot = .24; for (const vx of time < tripleTill ? [-110, 0, 110] : [0]) shots.push({ x: hero.x + 17, y: hero.y - 26, vx }); }
+    if ((nextRock -= dt) <= 0) {
+      nextRock = Math.max(.32, .95 - time * .008); const big = Math.random() < .3, s = big ? BIG : SMALL;
+      rocks.push({ s, x: s.w / 2 + Math.random() * (W - s.w), y: -s.h / 2, v: speed * (.8 + Math.random() * .5), left: big ? 2 : 1, big });
+    }
+    if ((nextGift -= dt) <= 0) { nextGift = 16; gifts.push({ x: 30 + Math.random() * (W - 60), y: -20 }); }
+    for (const b of shots) { b.y -= 560 * dt; b.x += b.vx * dt; }
+    for (const g of gifts) { g.y += 110 * dt; if (hits(g, GIFT.w, GIFT.h, hero, HERO.w, HERO.h)) { g.y = 1e4; tripleTill = time + 7; } }
+    for (const r of rocks) {
+      r.y += r.v * dt;
+      for (const b of shots) if (b.y > -10 && hits(r, r.s.w, r.s.h, b, 4, 12)) {
+        b.y = -99;
+        if (--r.left > 0) continue;
+        score += r.big ? 2 : 1;
+        for (let i = 0; i < 8; i++) bits.push({ x: r.x, y: r.y, vx: (Math.random() - .5) * 220, vy: (Math.random() - .5) * 220, till: time + .4 });
+        r.y = 1e4; break;
+      }
+      if (hits(r, r.s.w - 10, r.s.h - 10, hero, HERO.w - 12, HERO.h - 8)) return over();
+    }
+    for (const p of bits) { p.x += p.vx * dt; p.y += p.vy * dt; }
+    for (const s of stars) { s.y += 14 * s.s * dt; if (s.y > H) { s.y = 0; s.x = Math.random() * W; } }
+    shots = shots.filter(b => b.y > -20); rocks = rocks.filter(r => r.y < H + 40); gifts = gifts.filter(g => g.y < H + 40); bits = bits.filter(p => p.till > time);
+  }
+  function draw() {
+    const rect = (c, X, Y, w, h) => { ctx.fillStyle = c; ctx.fillRect(Math.round(X), Math.round(Y), w, h); };
+    rect("#0b1026", 0, 0, W, H);
+    stars.forEach(s => rect("#5c6b94", s.x, s.y, s.s, s.s));
+    shots.forEach(b => rect("#ffd43b", b.x - 2, b.y - 6, 4, 12));
+    gifts.forEach(g => put(GIFT, g.x, g.y));
+    rocks.forEach(r => put(r.s, r.x, r.y));
+    bits.forEach(p => rect("#ffa94d", p.x - 2, p.y - 2, 4, 4));
+    put(HERO, hero.x, hero.y); rect("#ced4da", hero.x + 14, hero.y - 16, 6, 14); rect(time < tripleTill ? "#ffd43b" : "#ff6b6b", hero.x + 14, hero.y - 20, 6, 4); // the blaster
+    if (state !== "ready") { ctx.fillStyle = "#fff"; ctx.font = "800 20px Inter,sans-serif"; ctx.textBaseline = "top"; ctx.fillText(String(score), 16, 18 + (parseFloat(getComputedStyle(m).paddingTop) || 0)); }
+  }
+  function frame(now) {
+    if (state !== "playing") return;
+    if (document.querySelector(".modal:not(.game), .blast")) return pause(); // a reminder or a level-up came in: it goes first
+    raf = requestAnimationFrame(frame);
+    if (now - last < 12) return; // at most about 60 pictures a second, also on faster screens
+    const dt = Math.min(.034, (now - last) / 1000); last = now;
+    step(dt); if (state === "playing") draw();
+  }
+
+  function panel(title, text, buttons) {
+    box.querySelector(".gpanel")?.remove();
+    if (!title) return;
+    const p = el("div", "", "gpanel"); p.append(el("h2", title), el("p", text));
+    buttons.forEach(([label, cls, fn]) => { const b = el("button", label, cls); b.onclick = fn; p.append(b); });
+    box.append(p); box.append(x); // the × stays on top
+  }
+  const back = ["Back to tasks", "link", () => close()];
+  function run() { state = "playing"; panel(); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
+  function play() { m.classList.add("on"); size(); reset(); run(); }
+  function pause() { if (state !== "playing") return; state = "paused"; keys.l = keys.r = false; panel("Paused", "Your score so far: " + score, [["Keep playing", "ok", run], back]); }
+  function over() {
+    state = "over"; endedAt = Date.now(); draw();
+    let best = 0; try { best = +localStorage.getItem(BEST) || 0; if (score > best) localStorage.setItem(BEST, score); } catch {}
+    panel(score > best ? "New best!" : "Game over", "Score: " + score + (score > best ? "" : "\nBest: " + best), [["Play again", "ok", play], back]);
+  }
+  function close(notToday) {
+    state = "closed"; cancelAnimationFrame(raf); m.remove();
+    removeEventListener("keydown", onKey, true); removeEventListener("keyup", onKey, true); removeEventListener("resize", onResize); document.removeEventListener("visibilitychange", onHide);
+    onClose(!!notToday);
+  }
+
+  const onHide = () => { if (document.hidden) pause(); };
+  const onResize = () => { size(); if (state !== "playing") draw(); };
+  function onKey(e) {
+    if (document.querySelector(".modal:not(.game)") || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key, down = e.type === "keydown", side = k === "ArrowLeft" || k === "a" ? "l" : k === "ArrowRight" || k === "d" ? "r" : null;
+    if (state === "playing" && (k.length === 1 || k.startsWith("Arrow"))) { if (side) keys[side] = down; e.preventDefault(); return e.stopPropagation(); } // nothing typed or scrolled behind the game
+    if (!down) return;
+    if (k === "Escape") { e.stopPropagation(); return state === "playing" ? pause() : close(); }
+    if (k === " " || k === "Enter") {
+      if (state !== "playing" && m.contains(document.activeElement) && document.activeElement.tagName === "BUTTON") return; // a button was picked with Tab
+      e.preventDefault(); e.stopPropagation();
+      if (state === "ready") play(); else if (state === "paused") run(); else if (state === "over" && Date.now() - endedAt > 600) play();
+    } else if (state === "ready" && k.length === 1) close(); // someone started typing: back to work, and the letter goes where they were typing
+  }
+  const aim = e => { if (state === "playing") want = e.clientX - cv.getBoundingClientRect().left; };
+  cv.addEventListener("pointermove", aim); cv.addEventListener("pointerdown", aim);
+  m.addEventListener("click", e => { if (e.target === m && state !== "playing") close(); }); // a tap beside the card
+  addEventListener("keydown", onKey, true); addEventListener("keyup", onKey, true); addEventListener("resize", onResize); document.addEventListener("visibilitychange", onHide);
+
+  // The waiting picture: a few rocks above an astronaut, standing still.
+  size(); reset(); hero.y = H - 40;
+  rocks = [[.18, .14, BIG], [.8, .1, SMALL], [.62, .24, SMALL], [.88, .3, BIG]].map(([a, b, s]) => ({ s, x: a * W, y: b * H })); draw();
+  panel("Space Break", (idle ? "All quiet here. " : "") + "Blast some space rocks?\n" + (phone ? "Slide your finger to fly." : "Move with the mouse or the ← → keys.") + " The blaster fires by itself. Catch a gift for a triple blaster.",
+    [[phone ? "Play" : "Play (Space)", "ok", play], back, ...(idle ? [["Not today", "link", () => close(true)]] : [])]);
+}

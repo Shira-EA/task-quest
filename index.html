@@ -76,8 +76,8 @@ button.ghost:hover{border-color:var(--muted)}
 button.ok{background:var(--ok);color:var(--on-ok)}
 button.tick{height:24px;padding:0 8px;border-radius:6px;font-size:12px;gap:3px} /* compact Done on task rows */
 button.link{background:transparent;color:var(--muted);padding:0 8px;font-weight:500}
-button.corner{align-self:flex-start;width:28px;height:28px;padding:0;margin:-4px -4px 0 0;background:transparent;border:0;color:var(--muted)}
-button.corner svg{width:16px;height:16px}
+button.corner{align-self:flex-start;width:28px;height:28px;padding:0;margin:-4px -4px 0 0;background:transparent;border:0;color:var(--text)}
+button.corner svg{width:18px;height:18px}
 button.corner:hover{color:#e03131}
 /* A task title you can click to edit */
 .ttl.editable,.title.editable{cursor:text}
@@ -87,9 +87,9 @@ button.corner:hover{color:#e03131}
 .editbox .acts{margin-top:6px}
 .editing .row>button.corner{display:none}
 /* "→S" pill in a task's corner: send the task to Shira (the arrow makes it read as an action, not a status) */
-button.corner.sbadge{width:auto;height:22px;margin:-1px 3px 0;padding:0 6px;border-radius:11px;border:1.5px solid var(--muted);color:var(--muted);font-size:11px;font-weight:800;line-height:1;gap:1px}
+button.corner.sbadge{width:auto;height:22px;margin:-1px 3px 0;padding:0 6px;border-radius:11px;border:2px solid var(--text);color:var(--text);font-size:11px;font-weight:900;line-height:1;gap:1px}
 button.corner.sbadge:hover{color:var(--accent);border-color:var(--accent)}
-button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.75;stroke-linecap:round;stroke-linejoin:round}
 .add button{height:38px}
 .row{display:flex;align-items:center;gap:8px;padding:8px 0;flex-wrap:wrap}
 .grow{flex:1;min-width:140px}
@@ -99,11 +99,11 @@ button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke
 .row-wrap .add{padding-bottom:10px}
 .sec-list{min-height:40px}
 .done{color:var(--muted);text-decoration:line-through}
-.handle{align-self:flex-start;padding:2px 4px;color:var(--muted);touch-action:none;cursor:grab;user-select:none;line-height:1.3}
+.handle{align-self:flex-start;padding:2px 4px;color:var(--text);font-weight:900;touch-action:none;cursor:grab;user-select:none;line-height:1.3}
 /* Reorder column: ▲ above the drag dots, ▼ below */
 .mover{display:flex;flex-direction:column;align-items:center;align-self:flex-start;margin:-4px 0 0 -6px}
 .mover .handle{align-self:center;padding:0 4px;line-height:1.1}
-button.mv{width:26px;height:20px;padding:0;background:transparent;border:0;border-radius:6px;color:var(--muted);font-size:10px}
+button.mv{width:26px;height:20px;padding:0;background:transparent;border:0;border-radius:6px;color:var(--text);font-size:12px}
 button.mv:hover:not(:disabled){color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 button.mv:disabled{opacity:.25;cursor:default}
 @media (pointer:coarse){button.mv{width:30px;height:24px}}
@@ -153,13 +153,13 @@ body.picking main button:not(.tab):hover,body.picking main .row-wrap:hover,body.
 @keyframes flashrow{0%,40%{box-shadow:0 0 0 3px var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--bg))}100%{box-shadow:none}}
 .modal-card p{white-space:pre-line}
 /* Ask Mike: notes and replies under each question */
-button.qcorner{width:auto;min-width:28px;padding:0 4px;margin-right:0;font-size:13px;opacity:.55}
-button.qcorner:hover{opacity:1;color:var(--accent)}
+button.qcorner{width:auto;min-width:28px;padding:0 4px;margin-right:0;gap:3px}
+button.qcorner:hover{color:var(--accent)}
 .cstack{display:flex;flex-direction:column;align-items:center;align-self:flex-start;gap:0;margin:-4px -4px 0 0}.cstack button.corner{margin:0}
-.cstack button.rcorner{min-width:24px;height:20px;padding:0 2px;font-size:12px;line-height:1}.cstack button.rcorner.has{padding:0 5px;font-size:11px}
+.cstack button.rcorner{height:24px;color:var(--accent)}.cstack button.rcorner svg{width:20px;height:20px}.cstack button.rcorner.has{padding:0 5px}.cstack button.rcorner.has svg{width:16px;height:16px}
 .editing .row>.cstack{display:none}
 .tipcompose .linkbtn{justify-self:start;padding:0;font-size:14px}
-button.qcorner.has{opacity:1;padding:0 7px;border-radius:11px;font-size:12px;font-weight:700;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 40%,var(--card))}
+button.qcorner.has{padding:0 7px;border-radius:11px;font-size:12px;font-weight:700;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 40%,var(--card))}
 .qgroup-head{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin:12px 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .qgroup-head:first-child{margin-top:0}
 .qgroup-head .flag{text-transform:none;letter-spacing:0;font-weight:600;color:#c2410c}
@@ -276,7 +276,7 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
 <main>
   <div class="card testbar" id="testBar" hidden></div>
   <div class="card topcard" id="topCard">
-    <div class="head"><h1>Task Quest</h1><div class="headacts"><button class="ghost" id="remindBtn" hidden>⏰ Remind</button><button class="ghost" id="printBtn"></button></div></div>
+    <div class="head"><h1>Task Quest</h1><div class="headacts"><button class="ghost" id="remindBtn" hidden></button><button class="ghost" id="printBtn"></button></div></div>
   </div>
   <div class="launch" id="launchBar"><div class="fuel"><div id="xpbar" style="width:0"></div><span id="fuelLabel"></span></div><div class="pad" id="pad" aria-hidden="true"></div></div>
   <div class="tabs">
@@ -343,6 +343,8 @@ const fmtDate = ms => new Date(ms).toLocaleDateString(undefined, { month: "short
 const cap = str => str.charAt(0).toLocaleUpperCase() + str.slice(1);
 // Line icons (24×24, stroke = currentColor). Static strings only.
 const ICONS = {
+  clock: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M5 3 2 6M19 3l3 3"/>',
+  question: '<path d="M7.5 8a4.5 4.5 0 1 1 6.6 4c-1.4.8-2.1 1.6-2.1 3.2M12 20h.01"/>',
   master: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/>',
   list: '<path d="M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L8 4.5M3.5 12l1.5 1.5L8 10.5M3.5 18l1.5 1.5L8 16.5"/>',
@@ -1883,7 +1885,7 @@ function taskRow(t, mode, nested) {
   if (cfg.edit && !nested) row.append(button(BUTTONS.handoff, t));
   if (mode === "open" || mode === "master") { // ❓ in the corner: add a question about this task (it lives in Ask Mike)
     const n = liveQ().filter(q => q.taskId === t.id).length;
-    const qc = el("button", n ? "❓ " + n : "❓", "corner qcorner" + (n ? " has" : ""));
+    const qc = fill(el("button", "", "corner qcorner" + (n ? " has" : "")), "question", n && String(n));
     qc.title = n ? n + " open question" + (n > 1 ? "s" : "") + " for Mike · add another" : "Add a question for Mike about this task";
     qc.setAttribute("aria-label", qc.title);
     qc.onclick = () => { askFor = askFor === t.id ? null : t.id; followUpFor = null; editFor = null; render(); };
@@ -1891,7 +1893,7 @@ function taskRow(t, mode, nested) {
   }
   if (remRef && cfg.corner && (mode === "open" || mode === "master")) { // ⏰ under the trash can: remind Mike about this task (Shira and Dina only)
     const n = reminders.filter(r => r.taskId === t.id && !r.sentAt).length;
-    const rc = el("button", n ? "⏰ " + n : "⏰", "corner qcorner rcorner" + (n ? " has" : ""));
+    const rc = fill(el("button", "", "corner qcorner rcorner" + (n ? " has" : "")), "clock", n && String(n));
     rc.title = n ? n + " reminder" + (n > 1 ? "s" : "") + " coming up · add another" : "Remind Mike about this task";
     rc.setAttribute("aria-label", rc.title); rc.onclick = () => remindPanel(t.id);
     const stack = el("div", "", "cstack"); stack.append(button(BUTTONS[cfg.corner], t), rc); // the clock sits under the trash can
@@ -2021,7 +2023,7 @@ async function init() {
   });
   const badge = el("span", "", "badge"); badge.id = "rewardsCount"; badge.hidden = true; $("tabRewards").append(badge);
   const qBadge = el("span", "", "badge"); qBadge.id = "askCount"; qBadge.hidden = true; $("tabAsk").append(qBadge); // open questions for Mike
-  fill($("printBtn"), "print", "Print");
+  fill($("printBtn"), "print", "Print"); fill($("remindBtn"), "clock", "Remind");
   const ri = el("input"), rb = el("button", "Add");
   ri.placeholder = "Add a reward idea…"; ri.maxLength = 120; ri.setAttribute("autocapitalize", "sentences");
   ri.addEventListener("keydown", e => { if (e.key === "Enter") addReward(ri); });

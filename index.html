@@ -78,7 +78,9 @@ button.tick{height:24px;padding:0 8px;border-radius:6px;font-size:12px;gap:3px} 
 button.link{background:transparent;color:var(--muted);padding:0 8px;font-weight:500}
 button.corner{align-self:flex-start;width:28px;height:28px;padding:0;margin:-4px -4px 0 0;background:transparent;border:0;color:var(--text)}
 button.corner svg{width:18px;height:18px}
+/* Every task icon: dark, then blue on a light tint when hovered; only the trash can turns red, as a warning */
 button.corner:hover{color:#e03131}
+@media (hover:hover){button.corner:hover,button.mv:hover:not(:disabled),.handle:hover{background:color-mix(in srgb,currentColor 12%,transparent);border-radius:8px}button.corner.sbadge:hover{border-radius:11px}}
 /* A task title you can click to edit */
 .ttl.editable,.title.editable{cursor:text}
 .ttl.editable:hover{text-decoration:underline dotted var(--muted);text-underline-offset:3px}
@@ -104,7 +106,7 @@ button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke
 .mover{display:flex;flex-direction:column;align-items:center;align-self:flex-start;margin:-4px 0 0 -6px}
 .mover .handle{align-self:center;padding:0 4px;line-height:1.1}
 button.mv{width:26px;height:20px;padding:0;background:transparent;border:0;border-radius:6px;color:var(--text);font-size:12px}
-button.mv:hover:not(:disabled){color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+button.mv:hover:not(:disabled){color:var(--accent)}@media (hover:hover){.handle:hover{color:var(--accent)}}
 button.mv:disabled{opacity:.25;cursor:default}
 @media (pointer:coarse){button.mv{width:30px;height:24px}}
 .dragging{opacity:.4}
@@ -156,10 +158,11 @@ body.picking main button:not(.tab):hover,body.picking main .row-wrap:hover,body.
 button.qcorner{width:auto;min-width:28px;padding:0 4px;margin-right:0;gap:3px}
 button.qcorner:hover{color:var(--accent)}
 .cstack{display:flex;flex-direction:column;align-items:center;align-self:flex-start;gap:0;margin:-4px -4px 0 0}.cstack button.corner{margin:0}
-.cstack button.rcorner{height:24px;color:var(--accent)}.cstack button.rcorner svg{width:20px;height:20px}.cstack button.rcorner.has{padding:0 5px}.cstack button.rcorner.has svg{width:16px;height:16px}
+.cstack button.rcorner{height:24px}.cstack button.rcorner.has{padding:0 5px}.cstack button.rcorner.has svg{width:16px;height:16px}
 .editing .row>.cstack{display:none}
 .tipcompose .linkbtn{justify-self:start;padding:0;font-size:14px}
 button.qcorner.has{padding:0 7px;border-radius:11px;font-size:12px;font-weight:700;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 40%,var(--card))}
+@media (hover:hover){button.qcorner.has:hover{background:color-mix(in srgb,var(--accent) 24%,var(--card));border-radius:11px}}
 .qgroup-head{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin:12px 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .qgroup-head:first-child{margin-top:0}
 .qgroup-head .flag{text-transform:none;letter-spacing:0;font-weight:600;color:#c2410c}

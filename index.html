@@ -1032,7 +1032,7 @@ function renderRewards() {
   if (!rewards.length) { const b = el("button", "Add starter ideas"); b.onclick = addStarters; list.append(el("div", "No rewards yet. ", "muted"), b); }
   rewards.slice().sort((a, b) => a.createdAt - b.createdAt).forEach(r => {
     const row = el("div", "", "row"), inp = el("input");
-    inp.value = r.text; inp.maxLength = 120; inp.setAttribute("autocapitalize", "sentences");
+    inp.defaultValue = r.text; inp.maxLength = 120; // a saved text, so it doesn't count as typing (see the updates script) inp.setAttribute("autocapitalize", "sentences");
     inp.onchange = () => { const v = inp.value.trim(); if (v) rewardsRef.doc(r.id).update({ text: cap(v) }).catch(showError); };
     const del = el("button", "Delete", "link"); del.onclick = () => rewardsRef.doc(r.id).delete().catch(showError);
     row.append(inp, del); list.append(row);
@@ -2153,19 +2153,21 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitles)
 </script>
 <script>
 // Installable app: offline support and "Add to Home Screen".
-// Updates arrive by themselves: each time the app comes back on screen it asks for a newer sw.js (one tiny request),
+// Updates arrive by themselves: each time someone comes back to the app, and every 5 minutes while it's on screen, it
+// asks for a newer sw.js (one tiny request, none while it's in the background),
 // and when a new version takes over, the page reloads, waiting if someone is typing. Sign-in and data survive a reload.
 if ("serviceWorker" in navigator) addEventListener("load", () => {
   const sw = navigator.serviceWorker, hadOne = !!sw.controller;
   sw.register("sw.js").then(reg => {
     const check = () => { if (!document.hidden) reg.update().catch(() => {}); };
     document.addEventListener("visibilitychange", check);
-    setInterval(check, 30 * 60e3); // a computer that keeps the app open all day still gets updates
+    addEventListener("focus", check); // back from another window that didn't cover the app
+    setInterval(check, 5 * 60e3);
   }).catch(() => {});
   if (!hadOne) return; // first install: nothing old to replace
   let reloading = false;
-  // Typing = any text box on the page has unsaved words in it (an empty box with the cursor, as on computers, doesn't count).
-  const typing = () => [...document.querySelectorAll("input:not([type]),input[type=text],input[type=search],textarea")].some(i => i.value.trim() !== "");
+  // Typing = any text box on the page has unsaved words in it (saved reward ideas don't count, nor does an empty box with the cursor).
+  const typing = () => [...document.querySelectorAll("input:not([type]),input[type=text],input[type=search],textarea")].some(i => i.value.trim() !== i.defaultValue.trim());
   const reload = () => { if (reloading || (!document.hidden && typing())) return; reloading = true; location.reload(); };
   sw.addEventListener("controllerchange", () => {
     reload();

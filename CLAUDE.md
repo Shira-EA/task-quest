@@ -23,7 +23,7 @@ Shira wants changes to go live without extra steps.
 
 1. Make the change, test it (see Testing), commit, and get it onto `main`: push to `main` directly, or open a pull request and merge it yourself.
 2. If you can't merge it yourself, give her the pull request link and tell her it's one click: **Merge pull request → Confirm merge**.
-3. GitHub Pages publishes `main` in 1–2 minutes. Open apps pick it up by themselves: whenever the app comes back on screen it checks for a new `sw.js`, and when one takes over the page reloads (waiting while someone is typing). No closing or signing in again. This only works if `CACHE` in `sw.js` changes, so always bump it.
+3. GitHub Pages publishes `main` in 1–2 minutes. Open apps pick it up by themselves: whenever someone comes back to the app, and every 5 minutes while it's on screen, it checks for a new `sw.js`, and when one takes over the page reloads (waiting while someone is typing: a text box whose text differs from its `defaultValue`, so prefill saved texts with `defaultValue`). No closing or signing in again. This only works if `CACHE` in `sw.js` changes, so always bump it.
 
 "Deploy", "go live", "implement", "push it" and "do it" all mean: put it on `main`.
 

@@ -1,6 +1,6 @@
 // Offline support: keep the app and the libraries it loads, so Task Quest opens without a connection.
 // Data itself is kept offline by Firestore's own cache (see firebase-adapter.js).
-const CACHE = "taskquest-v29";
+const CACHE = "taskquest-v30";
 // Reminders while the app is closed: Firebase Cloud Messaging shows the notification the server sent
 // (tapping it opens the app). Off until the web push key is set in firebase-config.js.
 importScripts("./firebase-config.js");

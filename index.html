@@ -236,10 +236,10 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
 .toast button.link{color:#ffb380;font-weight:600}
 .toast button.link.dim{color:#c4c8cf;font-weight:500}
 .modal{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
-.modal-card{background:var(--card);border-radius:14px;padding:20px;max-width:420px;width:100%}
+.modal-card{background:var(--card);border-radius:14px;padding:20px;max-width:420px;width:100%;max-height:100%;overflow-y:auto} /* scrolls when taller than the screen (phone sideways) */
 /* Level reward: a light-blue pixel card (stepped pixel border, pixel clouds) */
 .reward-modal{background:rgba(17,25,56,.45)}
-.reward-card{position:relative;max-width:340px;width:100%;padding:20px 20px 18px;text-align:center;color:#1a1d23;border-radius:0;
+.reward-card{position:relative;max-width:340px;width:100%;max-height:100%;overflow-y:auto;padding:20px 20px 18px;text-align:center;color:#1a1d23;border-radius:0;
   background:linear-gradient(#cfe5fb,#f1f8ff 70%);
   box-shadow:-4px 0 0 0 #1c7ed6,4px 0 0 0 #1c7ed6,0 -4px 0 0 #1c7ed6,0 4px 0 0 #1c7ed6,0 12px 0 0 rgba(28,126,214,.25);
   animation:rewardIn .5s cubic-bezier(.2,1.4,.4,1) both}
@@ -2015,14 +2015,17 @@ function focusAdd(name) {
   const box = $({ today: "todayAdd", master: "masterAdd", ask: "askAdd", shira: "shiraView" }[name] || "");
   if (box && matchMedia("(pointer: fine)").matches) box.querySelector("input")?.focus({ preventScroll: true });
 }
+let lastCat = "focus"; // Enter adds to the section used last
 function addBox(master) {
   const box = el("div"), inp = el("input"), btns = el("div", "", "cats");
+  const add = cat => { if (!inp.value.trim()) { inp.focus(); return; } lastCat = cat; addTask(inp, { cat, master }); };
   box.append(el("h2", "Add a task"));
   inp.placeholder = "What needs doing?"; inp.maxLength = INPUT_MAX; inp.style.width = "100%";
-  inp.setAttribute("autocapitalize", "sentences");
+  inp.setAttribute("autocapitalize", "sentences"); inp.enterKeyHint = "done";
+  inp.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) add(lastCat); });
   CATS.forEach(c => {
     const b = el("button", "+ " + c.name, "cat");
-    b.onclick = () => { if (!inp.value.trim()) { inp.focus(); return; } addTask(inp, { cat: c.id, master }); };
+    b.onclick = () => add(c.id);
     btns.append(b);
   });
   box.append(inp, btns); return box;

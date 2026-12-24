@@ -1106,7 +1106,7 @@ function modal(text, buttons, id) {
   buttons.forEach(([label, cls, fn]) => { const b = el("button", label, cls); b.onclick = () => { m.remove(); if (fn) fn(); }; r.append(b); });
   c.append(r); m.append(c); document.body.append(m);
   // Escape picks the last (gentlest) choice; no auto-focus, so a prompt never grabs what you're typing
-  const onKey = e => { if (!m.isConnected) return document.removeEventListener("keydown", onKey); if (e.key === "Escape") r.lastElementChild?.click(); };
+  const onKey = e => { if (!m.isConnected) return document.removeEventListener("keydown", onKey); if (e.key === "Escape" && [...document.querySelectorAll(".modal")].at(-1) === m) r.lastElementChild?.click(); }; // only the one on top
   document.addEventListener("keydown", onKey);
   return m;
 }
@@ -1721,13 +1721,21 @@ function openLinkedTask() {
   if (rid) replyPanel(rid);
 }
 // The reminder, with an optional reply that pops up on the sender's phone (functions/index.js → onReply).
-async function replyPanel(rid) {
-  if (!remCol || document.querySelector(".modal.reply")) return;
-  const snap = await remCol.doc(rid).get().catch(() => null), r = snap && snap.exists ? snap.data() : null;
-  if (!r) return; // cancelled or cleaned up
+// n: the notification's own words, shown when the reminder can't be loaded, so it never gets lost.
+async function replyPanel(rid, n) {
+  if (!remCol) return;
+  const snap = await Promise.race([remCol.doc(rid).get().catch(() => null), new Promise(r => setTimeout(r, 5e3, null))]), r = snap && snap.exists ? snap.data() : null;
+  if (document.querySelector('.modal.reply[data-id="' + rid + '"]')) return; // already open; a different one opens on top
+  if (!r) {
+    if (n) modal(n.title + "\n" + n.body, [["OK", "ok"]]);
+    else if (!snap) modal("⏰ The reminder didn’t load. Check the internet connection.", [["Try again", "ok", () => replyPanel(rid)], ["Close", "link"]]);
+    return; // otherwise: cancelled or cleaned up
+  }
+  if (me === MIKE && !r.shownAt) remCol.doc(rid).update({ shownAt: Date.now() }).catch(() => {}); // the phone couldn't report it itself
   const from = nameOf(r.by), t = r.taskId && tasks.find(x => x.id === r.taskId && live(x));
-  const m = modal("⏰ From " + from + "\n" + remText(r), [["Send reply", "ok"], ...(t ? [["Go to task", "", () => goToTask(t.id)]] : []), ["Close", "link"]]);
+  const m = modal("⏰ From " + from + "\n" + remText(r), [["Send reply", "ok"], ...(t ? [["Go to task", "", () => goToTask(t.id)]] : []), ["Close", "link"]], rid);
   m.classList.add("reply");
+  m.querySelector(".acts").addEventListener("click", () => navigator.serviceWorker?.ready.then(s => s.getNotifications({ tag: "remind-" + rid })).then(l => l.forEach(x => x.close()))); // seen here: clear it from the phone's list
   const box = el("div", "", "tipcompose"), ta = el("textarea"), err = el("div", "", "err");
   ta.placeholder = "Reply to " + from + " (optional)"; ta.maxLength = 240; ta.setAttribute("autocapitalize", "sentences");
   if (r.reply) box.append(el("div", "You replied: " + r.reply, "muted"));
@@ -1741,9 +1749,8 @@ async function replyPanel(rid) {
   };
 }
 addEventListener("hashchange", openLinkedTask);
-// Tapping a reminder while the app is already open (in the background) only brings it to the front: Firebase's
-// background helper sends the reminder as a message instead of opening the #r=… link. On a fresh open both arrive,
-// so the same reminder within 10 seconds is skipped.
+// Tapping a reminder while the app is already open only brings it to the front: sw.js sends the reminder as a message
+// instead of opening the #r=… link. The same reminder within 10 seconds is skipped.
 if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => {
   const m = e.data || {}, d = m.data || {};
   if (m.messageType !== "notification-clicked" || !d.rid || d.rid === lastLinked.rid && Date.now() - lastLinked.at < 10e3) return;
@@ -1755,7 +1762,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("mess
 // Anyone who already allowed notifications: keep this phone on file quietly (written weekly at most).
 async function setupPush() {
   if (!push) return;
-  push.onForeground(n => n.rid ? replyPanel(n.rid) : modal((n.title || "🔔") + "\n" + (n.body || ""), [["OK", "ok"]])); // a reminder, or a reply to yours
+  push.onForeground(n => n.rid ? replyPanel(n.rid, n) : modal((n.title || "🔔") + "\n" + (n.body || ""), [["OK", "ok"]])); // a reminder, or a reply to yours
   const supported = await push.supported();
   if (supported && push.state() === "granted") return push.enable().catch(() => {});
   if (me !== MIKE || !self.FIREBASE_VAPID_KEY) return;

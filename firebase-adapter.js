@@ -89,13 +89,13 @@ const push = {
     const token = await getToken(getMessaging(app), { vapidKey: self.FIREBASE_VAPID_KEY, serviceWorkerRegistration: await navigator.serviceWorker.ready });
     if (!token) return false;
     const key = "tq.push", last = JSON.parse(localStorage.getItem(key) || "{}");
-    if (last.token !== token || last.email !== me || Date.now() - (last.at || 0) > 7 * 864e5) { // write only when it changed, or weekly
-      await setDoc(doc(fs, "devices", token), { email: me, updatedAt: Date.now() });
-      localStorage.setItem(key, JSON.stringify({ token, email: me, at: Date.now() }));
+    if (last.token !== token || last.email !== me || !last.confirms || Date.now() - (last.at || 0) > 7 * 864e5) { // write only when it changed, or weekly
+      await setDoc(doc(fs, "devices", token), { email: me, updatedAt: Date.now(), confirms: true }); // confirms: this version's sw.js reports each reminder it shows
+      localStorage.setItem(key, JSON.stringify({ token, email: me, at: Date.now(), confirms: true }));
     }
     return true;
   },
-  // While the app is open, a reminder arrives here instead of as a system notification.
+  // While the app is open, a reminder arrives here as well as in the phone's notifications.
   onForeground(cb) { push.supported().then(ok => ok && onMessage(getMessaging(app), p => cb({ ...(p.notification || {}), taskId: (p.data || {}).taskId, rid: (p.data || {}).rid }))); }
 };
 

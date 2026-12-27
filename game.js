@@ -2,7 +2,11 @@
 // An astronaut blasts falling space rocks. Nothing here touches tasks, XP or rewards: only the best score is saved, on this device.
 // Easy on the battery: a still picture until someone presses Play, and it stops when it's over, paused or in the background.
 const ROCK = ["..oooo..", ".ohhooo.", "ohhooogo", "ooooogoo", "oogooooo", "ooooohoo", ".ogoooo.", "..oooo.."];
-const RING = Array.from({ length: 18 }, (_, j) => Array.from({ length: 18 }, (_, i) => { const d = Math.hypot(i - 8.5, j - 8.5); return d > 7.6 && d < 8.8 ? "l" : "."; }).join("")); // the shield
+// The shield takes 3 hits, and each one turns another third of its ring red, clockwise from the top.
+const ring = red => Array.from({ length: 18 }, (_, j) => Array.from({ length: 18 }, (_, i) => {
+  const d = Math.hypot(i - 8.5, j - 8.5), turn = (Math.atan2(i - 8.5, 8.5 - j) / Math.PI / 2 + 1) % 1; // 0 = top, .5 = bottom
+  return d > 7.6 && d < 8.8 ? turn * 3 < red ? "X" : "l" : ".";
+}).join(""));
 const BLUE = { Y: "#74c0fc", D: "#1c7ed6", r: "#ffffff" }; // a blue gift holds a shield, a gold one the triple blaster
 const SKIES = ["#0b1026", "#241038", "#06262b", "#33121f", "#101a4a"]; // a new sky every 50 points
 const BEST = "tq.spaceBreak";
@@ -32,7 +36,7 @@ export function open(art, idle, onClose) {
     const k = c.getContext("2d"); k.scale(d, d); art.pix(k, rows, 1, 1, S, outline, colors);
     return { c, w: c.width / d, h: c.height / d };
   };
-  const HERO = sprite(art.ASTRO, 4, art.OUTLINE, art.trim), BIG = sprite(ROCK, 6), SMALL = sprite(ROCK, 4), GIFT = sprite(art.CRATE, 4), GIFT2 = sprite(art.CRATE, 4, "", BLUE), SHIELD = sprite(RING, 4);
+  const HERO = sprite(art.ASTRO, 4, art.OUTLINE, art.trim), BIG = sprite(ROCK, 6), SMALL = sprite(ROCK, 4), GIFT = sprite(art.CRATE, 4), GIFT2 = sprite(art.CRATE, 4, "", BLUE), SHIELD = [3, 2, 1, 0].map(red => sprite(ring(red), 4, "", { X: "#ff3b3b" })); // by hits left
   const put = (s, X, Y) => ctx.drawImage(s.c, Math.round(X - s.w / 2), Math.round(Y - s.h / 2), s.w, s.h); // X, Y = its middle
   const low = phone ? 130 : 70; // on phones, room for a thumb below the astronaut
   let W, H, top, state = "ready", raf = 0, last = 0, endedAt = 0, best = 0;
@@ -42,7 +46,7 @@ export function open(art, idle, onClose) {
   function reset() {
     hero = { x: W / 2, y: H - low }; want = null; keys = { l: false, r: false };
     shots = []; rocks = []; gifts = []; bits = [];
-    score = time = nextShot = tripleTill = safeTill = boomTill = 0; nextRock = .6; nextGift = 8 + Math.random() * 6; shield = false; cheer = null;
+    score = time = nextShot = tripleTill = safeTill = boomTill = 0; nextRock = .6; nextGift = 8 + Math.random() * 6; shield = 0; cheer = null;
   }
   function size() {
     const d = Math.min(2, devicePixelRatio || 1); W = box.clientWidth; H = box.clientHeight;
@@ -78,7 +82,7 @@ export function open(art, idle, onClose) {
     }
     if ((nextGift -= dt) <= 0) { nextGift = 10 + Math.random() * 12; gifts.push({ x: 30 + Math.random() * (W - 60), y: -20, blue: !shield && Math.random() < .5 }); }
     for (const b of shots) { b.y -= 560 * dt; b.x += b.vx * dt; }
-    for (const g of gifts) { g.y += 110 * dt; if (hits(g, GIFT.w, GIFT.h, hero, HERO.w, HERO.h)) { g.y = 1e4; if (g.blue) shield = true; else tripleTill = time + 7; } }
+    for (const g of gifts) { g.y += 110 * dt; if (hits(g, GIFT.w, GIFT.h, hero, HERO.w, HERO.h)) { g.y = 1e4; if (g.blue) shield = 3; else tripleTill = time + 7; } }
     for (const r of rocks) {
       r.y += r.v * dt; r.x += r.vx * dt;
       if (r.x < 20) r.vx = Math.abs(r.vx); else if (r.x > W - 20) r.vx = -Math.abs(r.vx); // bounces off the sides
@@ -88,9 +92,11 @@ export function open(art, idle, onClose) {
         if (r.s === BIG) { r.s = SMALL; continue; } // a big one breaks into a small one
         r.y = 1e4; break;
       }
-      if (hits(r, r.s.w - 10, r.s.h - 10, hero, HERO.w - 20, HERO.h - 8) && time > safeTill) { // only the middle counts: exactly as wide as the blaster reaches
-        if (!shield) { burst(hero, 24, 420, .9, "#ffffff"); burst(hero, 24, 300, .9, "#ff922b"); boomTill = time + .9; return; }
-        shield = false; safeTill = time + .8; r.y = 1e4; burst(r, 24, 380, .5, "#74c0fc"); // the shield takes the hit, with a moment to get clear
+      const up = shield || time < safeTill; // whatever touches the ring hits it; without one only the middle counts: exactly as wide as the blaster reaches
+      if (up ? Math.hypot(r.x - hero.x, r.y - hero.y + 6) < 32 + r.s.w / 2 : hits(r, r.s.w - 10, r.s.h - 10, hero, HERO.w - 20, HERO.h - 8)) {
+        if (!up) { burst(hero, 24, 420, .9, "#ffffff"); burst(hero, 24, 300, .9, "#ff922b"); boomTill = time + .9; return; }
+        if (shield && !--shield) safeTill = time + .8; // the last hit: all red for a moment to get clear, then gone
+        burst(r, 24, 380, .5, "#74c0fc"); r.y = 1e4;
       }
     }
     shots = shots.filter(b => b.y > -20); rocks = rocks.filter(r => r.y < H + 40); gifts = gifts.filter(g => g.y < H + 40);
@@ -104,7 +110,7 @@ export function open(art, idle, onClose) {
     rocks.forEach(r => put(r.s, r.x, r.y));
     bits.forEach(p => rect(p.c, p.x - 2, p.y - 2, 4, 4));
     if (!boomTill) {
-      put(HERO, hero.x, hero.y); if (shield) put(SHIELD, hero.x, hero.y - 6);
+      put(HERO, hero.x, hero.y); if (shield || time < safeTill) put(SHIELD[shield], hero.x, hero.y - 6);
       rect("#ced4da", hero.x - 4, hero.y - 33, 8, 12); rect(time < tripleTill ? "#ffd43b" : "#ff6b6b", hero.x - 4, hero.y - 37, 8, 4); // the blaster, in the middle so whatever is above can be hit
     }
     if (state === "ready") return;

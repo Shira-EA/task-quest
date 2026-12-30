@@ -4,13 +4,16 @@
 // (his did on Dec 22 and 27, 2026), so his phone reports each one it shows (shownAt, see sw.js). Without that report within
 // 20 seconds, the reminder goes to Google Chat instead, in the task-discussion space he was already in, with a link to the task.
 // It mentions everyone there, so it notifies. One or the other, never both: he dislikes doubles.
+// One that gets here more than 15 minutes late (stuck on a device whose network blocked it, say) never goes to Mike: Shira and
+// Dina are told instead. The app doesn't let reminders wait on a device any more, but an old copy of it could.
 // Shira and Dina see every reminder and reply in their own space (Mike isn't in it); his reply also pops up on the sender's phone.
 // Each space has an incoming webhook link, kept as a secret: CHAT_TASKS (the one with Mike) and CHAT_WEBHOOK (Shira and Dina's).
 // To change one: firebase functions:secrets:set NAME, then redeploy.
 // Never put those links in the repo: anyone with one can post there.
 //   reminders/{id}: { text, taskId, taskTitle (the task it's about, optional), to, by, at (ms, null = now), createdAt,
 //                     sentAt (null until sent), delivered (phones Google accepted the pop-up for), shownAt (his phone
-//                     showed it, or he opened it), chat (it went to his Chat instead), reply, repliedAt }
+//                     showed it, or he opened it), chat (it went to his Chat instead), late (too late, so not
+//                     sent to him), reply, repliedAt }
 //   devices/{token}: { email, updatedAt }  one per phone or computer that allowed notifications
 // Deploy: firebase deploy --only functions   (from the repo root; project in .firebaserc)
 const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
@@ -28,9 +31,11 @@ const CHAT_TASKS = defineSecret("CHAT_TASKS"), CHAT_WEBHOOK = defineSecret("CHAT
 const APP = "https://shira-ea.github.io/task-quest/";
 const NAMES = { va: "Shira", dina: "Dina", mike: "Mike" }; // by the part of the email before the @
 const WAIT_S = 20; // seconds Mike's phone gets to show a reminder before it goes to Chat
+const LATE_MS = 15 * 60e3; // a reminder later than this is no longer sent to Mike
 const DEAD_TOKEN = ["messaging/registration-token-not-registered", "messaging/invalid-registration-token"];
 const who = email => { const id = (email || "someone").toLowerCase().split("@")[0]; return NAMES[id] || id; };
 const remText = d => d.taskTitle ? "📌 " + d.taskTitle + (d.text ? " — " + d.text : "") : d.text;
+const fmtWhen = ms => new Date(ms).toLocaleString("en-US", { timeZone: "Asia/Jerusalem", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const clip = s => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > 240 ? s.slice(0, 239) + "…" : s; };
 
 // Pop a notification up on every phone/computer of `email`. Returns how many Google accepted it for.
@@ -54,10 +59,12 @@ async function sendReminder(ref) {
   const d = await db.runTransaction(async tx => {
     const s = await tx.get(ref);
     if (!s.exists || s.data().sentAt) return null; // cancelled, or already sent
-    tx.update(ref, { sentAt: Date.now() });
-    return s.data();
+    const now = Date.now(), due = s.data().at || s.data().createdAt, late = now - due > LATE_MS;
+    tx.update(ref, { sentAt: now, ...(late ? { late } : {}) });
+    return { ...s.data(), late, due };
   });
   if (!d) return;
+  if (d.late) return postToChat(CHAT_WEBHOOK, "⚠️ *Not sent to Mike: this reminder from " + who(d.by) + " got here too late*\n" + clip(remText(d)) + "\nIt was meant for " + fmtWhen(d.due) + ". Send it again if he still needs it.");
   const text = remText(d), link = APP + "#r=" + ref.id + (d.taskId ? "&task=" + d.taskId : ""); // opens the app with a reply box (and at the task)
   const delivered = await notify(d.to, { title: "⏰ Reminder from " + who(d.by), body: text, tag: "remind-" + ref.id, link, data: { rid: ref.id, taskId: d.taskId || "" }, ttl: WAIT_S })
     .catch(e => { console.error("pop-up failed", e); return 0; }); // then Chat takes over

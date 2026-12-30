@@ -4,7 +4,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc,
-  onSnapshot, addDoc, getDoc, setDoc, updateDoc, deleteDoc, waitForPendingWrites,
+  onSnapshot, addDoc, getDoc, setDoc, updateDoc, deleteDoc, runTransaction, waitForPendingWrites,
   getDocFromServer, disableNetwork, enableNetwork } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
@@ -49,6 +49,11 @@ async function testConnection() {
   return { internet, database, signIn, live, fixed, reopen, short };
 }
 const sync = { watch(cb) { onUnsaved = cb; checkSaved(); }, test: testConnection };
+// Straight to the server or not at all: fails when it can't be reached, and keeps nothing on the device to go out later
+// (transactions are never queued). Its own time limit, because behind a filter's block page Firebase can wait forever.
+const nowOrNever = work => { let over = false; return Promise.race([
+  runTransaction(fs, async tx => { await work(tx); if (over) throw Error("too late"); }, { maxAttempts: 2 }),
+  new Promise((_, no) => setTimeout(() => { over = true; no(Error("no answer")); }, 12e3))]); };
 const saving = write => { checkSaved(); return write; };
 
 const snapOf = s => ({ docs: s.docs.map(d => ({ id: d.id, data: () => d.data() })) });
@@ -64,7 +69,10 @@ const db = {
           get: async () => { const s = await getDoc(ref); return { exists: s.exists(), data: () => s.data() }; },
           set: data => saving(setDoc(ref, data)),
           update: patch => saving(updateDoc(ref, patch)),
-          delete: () => saving(deleteDoc(ref))
+          delete: () => saving(deleteDoc(ref)),
+          // Creating the same id again does nothing, so trying again can't double it.
+          createNow: data => nowOrNever(async tx => { if (!(await tx.get(ref)).exists()) tx.set(ref, data); }),
+          deleteNow: () => nowOrNever(async tx => { await tx.get(ref); tx.delete(ref); })
         };
       }
     };

@@ -1,6 +1,6 @@
 // Offline support: keep the app and the libraries it loads, so Task Quest opens without a connection.
 // Data itself is kept offline by Firestore's own cache (see firebase-adapter.js).
-const CACHE = "taskquest-v32";
+const CACHE = "taskquest-v33";
 importScripts("./firebase-config.js");
 // Reminders, whether the app is open or closed: the phone always pops them up, an app on screen shows them too, and then the
 // phone reports that it did (shownAt), so Shira and Dina hear about it when it didn't (functions/index.js). Firebase's own

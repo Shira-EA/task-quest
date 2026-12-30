@@ -279,7 +279,7 @@ summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
 </style>
 </head>
 <body>
-<div class="unsaved" id="unsaved" role="alert" hidden>⚠ <b>Not sent yet.</b> This device can’t reach Task Quest, so Mike can’t see your latest changes and new reminders won’t go out. Keep the app open. <button id="unsavedFix">Test &amp; fix</button></div>
+<div class="unsaved" id="unsaved" role="alert" hidden>⚠ <b>Not sent yet.</b> This device can’t reach Task Quest, so Mike can’t see your latest changes. Keep the app open. <button id="unsavedFix">Test &amp; fix</button></div>
 <main>
   <div class="card testbar" id="testBar" hidden></div>
   <div class="card topcard" id="topCard">
@@ -1681,14 +1681,22 @@ function remindPanel(taskId) {
     on.onclick = async () => { on.remove(); if (await push.enable().catch(() => false)) toast("🔔 Mike’s replies will pop up here.", []); };
     box.append(on);
   });
-  const [now, sched] = m.querySelectorAll(".acts button");
-  const send = at => {
+  const btns = [...m.querySelectorAll(".acts button")], [now, sched] = btns;
+  const rid = crypto.randomUUID(); // one per box, so trying again can't make a second reminder
+  // It reaches the server now or not at all, and the box says which: a reminder must never wait on this device and go out late.
+  const send = async at => {
     const t = tasks.find(x => x.id === pick.value), text = ta.value.trim();
     if (!t && !text) { err.textContent = "Write the reminder first."; ta.focus(); return; }
     if (at !== null && !(at > Date.now())) { err.textContent = "Pick a time in the future."; when.focus(); return; }
-    m.remove();
-    remRef.add({ text, taskId: t ? t.id : null, taskTitle: t ? t.title : null, to: MIKE, by: me, at, createdAt: Date.now(), sentAt: null })
-      .then(() => toast(at ? "⏰ Reminder set for " + fmtWhen(at) : "⏰ Sent to Mike", [])).catch(showError);
+    const btn = at === null ? now : sched, label = btn.textContent;
+    btns.forEach(b => b.disabled = true); btn.textContent = "Sending…"; err.textContent = "";
+    try {
+      await remRef.doc(rid).createNow({ text, taskId: t ? t.id : null, taskTitle: t ? t.title : null, to: MIKE, by: me, at, createdAt: Date.now(), sentAt: null });
+      m.remove(); toast(at ? "⏰ Reminder set for " + fmtWhen(at) : "⏰ Sent to Mike", []);
+    } catch {
+      btns.forEach(b => b.disabled = false); btn.textContent = label;
+      err.textContent = "❌ Not sent. This device can’t reach Task Quest right now. It won’t go out later by itself, so try again or tell Mike another way.";
+    }
   };
   now.onclick = () => send(null);
   sched.onclick = () => {
@@ -1704,7 +1712,7 @@ function reminderList() {
   up.forEach(r => {
     const w = el("div", "", "row"), left = el("div", "", "grow"), c = el("button", "Cancel", "link");
     left.append(el("div", remText(r)), el("div", fmtWhen(r.at) + " · from " + nameOf(r.by), "muted"));
-    c.onclick = () => { remRef.doc(r.id).delete().catch(showError); w.remove(); };
+    c.onclick = () => { c.disabled = true; remRef.doc(r.id).deleteNow().then(() => w.remove(), () => { c.disabled = false; c.textContent = "❌ Not cancelled. Try again"; }); };
     w.append(left, c); list.append(w);
   });
   return list;

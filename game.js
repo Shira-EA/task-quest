@@ -1,5 +1,6 @@
 // Space Break: a small game for quiet moments, made from the app's own pixel art (offered by index.html, see "Space Break" there).
-// An astronaut blasts falling space rocks. Nothing here touches tasks, XP or rewards: only the best score is saved, on this device.
+// An astronaut blasts falling space rocks: the blaster fires by itself, and every click, tap or Space fires an extra shot.
+// Nothing here touches tasks, XP or rewards: only the best score is saved, on this device.
 // Easy on the battery: a still picture until someone presses Play, and it stops when it's over, paused or in the background.
 const ROCK = ["..oooo..", ".ohhooo.", "ohhooogo", "ooooogoo", "oogooooo", "ooooohoo", ".ogoooo.", "..oooo.."];
 // The shield takes 3 hits, and each one turns another third of its ring red, clockwise from the top.
@@ -58,6 +59,11 @@ export function open(art, idle, onClose) {
   const hits = (a, aw, ah, b, bw, bh) => Math.abs(a.x - b.x) < (aw + bw) / 2 && Math.abs(a.y - b.y) < (ah + bh) / 2;
 
   const burst = (o, n, power, secs, c) => { for (let i = 0; i < n; i++) bits.push({ x: o.x, y: o.y, vx: (Math.random() - .5) * power, vy: (Math.random() - .5) * power, till: time + secs, c }); };
+  // A click, a tap or Space: one more shot at once, bright and with a flash, so it always visibly does something.
+  function blast() {
+    if (state !== "playing" || boomTill) return;
+    shots.push({ x: hero.x, y: hero.y - 40, vx: 0, c: "#ffffff" }); burst({ x: hero.x, y: hero.y - 40 }, 7, 260, .18, "#ff922b");
+  }
   function point() {
     score++;
     const text = score % 50 === 0 ? score + "!" : best && score === best + 1 ? "New best!" : "";
@@ -105,7 +111,7 @@ export function open(art, idle, onClose) {
     const rect = (c, X, Y, w, h) => { ctx.fillStyle = c; ctx.fillRect(Math.round(X), Math.round(Y), w, h); };
     rect(SKIES[Math.floor(score / 50) % SKIES.length], 0, 0, W, H);
     stars.forEach(s => rect("#5c6b94", s.x, s.y, s.s, s.s));
-    shots.forEach(b => rect("#ffd43b", b.x - 2, b.y - 6, 4, 12));
+    shots.forEach(b => b.c ? rect(b.c, b.x - 3, b.y - 9, 6, 18) : rect("#ffd43b", b.x - 2, b.y - 6, 4, 12));
     gifts.forEach(g => put(g.blue ? GIFT2 : GIFT, g.x, g.y));
     rocks.forEach(r => put(r.s, r.x, r.y));
     bits.forEach(p => rect(p.c, p.x - 2, p.y - 2, 4, 4));
@@ -157,7 +163,7 @@ export function open(art, idle, onClose) {
   function onKey(e) {
     if (document.querySelector(".modal:not(.game)") || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key, down = e.type === "keydown", side = k === "ArrowLeft" || k === "a" ? "l" : k === "ArrowRight" || k === "d" ? "r" : null;
-    if (state === "playing" && (k.length === 1 || k.startsWith("Arrow"))) { if (side) keys[side] = down; e.preventDefault(); return e.stopPropagation(); } // nothing typed or scrolled behind the game
+    if (state === "playing" && (k.length === 1 || k.startsWith("Arrow"))) { if (side) keys[side] = down; else if (k === " " && down && !e.repeat) blast(); e.preventDefault(); return e.stopPropagation(); } // nothing typed or scrolled behind the game
     if (!down) return;
     if (k === "Escape") { e.stopPropagation(); return state === "playing" ? pause() : close(); }
     if (k === " " || k === "Enter") {
@@ -166,8 +172,8 @@ export function open(art, idle, onClose) {
       if (state === "ready") play(); else if (state === "paused") run(); else if (state === "over" && Date.now() - endedAt > 600) play();
     } else if (state === "ready" && k.length === 1) close(); // someone started typing: back to work, and the letter goes where they were typing
   }
-  const aim = e => { if (state === "playing") want = e.clientX - cv.getBoundingClientRect().left; };
-  cv.addEventListener("pointermove", aim); cv.addEventListener("pointerdown", aim);
+  const aim = e => { if (state === "playing" && e.isPrimary) want = e.clientX - cv.getBoundingClientRect().left; }; // a second finger only fires
+  cv.addEventListener("pointermove", aim); cv.addEventListener("pointerdown", e => { aim(e); blast(); });
   m.addEventListener("click", e => { if (e.target === m && state !== "playing") close(); }); // a tap beside the card
   addEventListener("keydown", onKey, true); addEventListener("keyup", onKey, true); addEventListener("resize", onResize); document.addEventListener("visibilitychange", onHide);
 
